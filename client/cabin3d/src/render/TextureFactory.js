@@ -193,6 +193,7 @@ export function getFaceTexture(expression = "happy", skin = "#ffdbac", isSick = 
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
   faceCache.set(key, tex);
   return tex;
 }
@@ -253,6 +254,7 @@ export function getClothingTexture(style = "solid", baseColor = "#2563eb") {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
   clothCache.set(key, tex);
   return tex;
 }

@@ -1,5 +1,6 @@
 import { build } from "esbuild";
 import { readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 
 // The deployed client uses the existing locked esbuild/Three.js toolchain.
 // Keep the legacy bundle and template available for an immediate fallback.
@@ -13,14 +14,18 @@ await build({ entryPoints: ["client/cabin3d/src/main.js"], bundle: true,
   }, null, 2) + "\n");
 });
 
+const versions = {};
+for (const name of ["cabin3d.bundle.js", "cabin3d.bundle.css", "cabin3d-shell.css"]) {
+  versions[name] = createHash("sha256").update(await readFile("lobby/static/lobby/" + name)).digest("hex").slice(0, 12);
+}
 let html = await readFile("client/cabin3d/index.html", "utf8");
 html = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
   .replace(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi, "")
   .replace(/\sstyle="[^"]*"/gi, "");
 html = "{% load static %}\n" + html.replace("</head>", `
-  <link rel="stylesheet" href="{% static 'lobby/cabin3d.bundle.css' %}">
-  <link rel="stylesheet" href="{% static 'lobby/cabin3d-shell.css' %}">
-  <script type="module" src="{% static 'lobby/cabin3d.bundle.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'lobby/cabin3d.bundle.css' %}?v=${versions["cabin3d.bundle.css"]}">
+  <link rel="stylesheet" href="{% static 'lobby/cabin3d-shell.css' %}?v=${versions["cabin3d-shell.css"]}">
+  <script type="module" src="{% static 'lobby/cabin3d.bundle.js' %}?v=${versions["cabin3d.bundle.js"]}"></script>
 </head>`).replace("</body>", `
   <nav class="cloud-room-bar"><a href="{% url 'room' room.pk %}">← 返回机组室</a><span id="cloud-summary">正在连接同舱队友…</span></nav>
   <div id="cloud-entry" class="cloud-overlay"><section class="cloud-card">

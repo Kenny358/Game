@@ -15,6 +15,7 @@ import {
   updateBubbleSprite,
 } from "./TextureFactory.js";
 import { createItemMesh } from "./ItemFactory.js";
+import { disposeChildren } from "./dispose.js";
 
 const BEAN_SKINS = ["#f97316", "#22c55e", "#7c3aed", "#0ea5e9", "#ec4899", "#eab308"];
 
@@ -466,7 +467,7 @@ export function updateCrewRig(rig, player, heldItemObj, timeSec) {
   const heldKind = heldItemObj ? heldItemObj.kind : null;
   if (rig.currentHeldKind !== heldKind) {
     rig.currentHeldKind = heldKind;
-    rig.heldMount.clear();
+    disposeChildren(rig.heldMount);
     if (heldItemObj) {
       rig.heldMount.add(createItemMesh(heldItemObj.kind, heldItemObj.color));
     }

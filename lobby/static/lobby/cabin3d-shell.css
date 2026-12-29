@@ -9,3 +9,4 @@
 .cloud-card button:disabled{opacity:.45;cursor:wait}
 .cloud-note{font-size:12px;color:#afc5cb}
 @media(max-width:700px){.cloud-room-bar{left:10px;bottom:140px;gap:10px;font-size:11px}.cloud-card{padding:22px}.cloud-card h1{font-size:24px}}
+@media(max-width:640px){body[data-hud-mode="cloud-training"] .side-panel{top:130px;bottom:auto}}

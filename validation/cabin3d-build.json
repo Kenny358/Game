@@ -1,11 +1,11 @@
 {
   "outputs": {
     "lobby/static/lobby/cabin3d.bundle.js": {
-      "bytes": 714034
+      "bytes": 715269
     },
     "lobby/static/lobby/cabin3d.bundle.css": {
-      "bytes": 6407
+      "bytes": 7535
     }
   },
-  "inputs": 30
+  "inputs": 31
 }

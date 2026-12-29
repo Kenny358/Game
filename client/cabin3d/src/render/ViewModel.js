@@ -6,6 +6,7 @@
 
 import * as THREE from "three";
 import { createItemMesh } from "./ItemFactory.js";
+import { disposeChildren } from "./dispose.js";
 
 export class ViewModel {
   constructor(camera) {
@@ -70,7 +71,7 @@ export class ViewModel {
     const kind = heldItem ? heldItem.kind : null;
     if (kind !== this.currentKind) {
       this.currentKind = kind;
-      this.itemSlot.clear();
+      disposeChildren(this.itemSlot);
       if (heldItem) {
         const mesh = createItemMesh(heldItem.kind, heldItem.color);
         mesh.scale.setScalar(1.06);

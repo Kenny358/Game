@@ -96,10 +96,17 @@ export class InputController {
       this.cb.onUserGesture?.();
       if (e.button === 0) {
         if (!this.locked) {
-          this.canvas.requestPointerLock?.();
           this.dragging = true;
           this.lastX = e.clientX;
           this.lastY = e.clientY;
+          try {
+            const req = this.canvas.requestPointerLock?.();
+            if (req && typeof req.catch === "function") {
+              req.catch(() => {});
+            }
+          } catch {
+            // Keep drag-to-look fallback active when Pointer Lock is denied
+          }
         } else {
           this.cb.onPrimaryUse?.();
         }

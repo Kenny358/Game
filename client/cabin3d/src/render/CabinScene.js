@@ -24,6 +24,7 @@ import { createItemMesh } from "./ItemFactory.js";
 import { ViewModel } from "./ViewModel.js";
 import { SkyAndRunway } from "./SkyAndRunway.js";
 import { ParticlePool } from "./ParticlePool.js";
+import { disposeObject3D } from "./dispose.js";
 
 export class CabinScene {
   constructor(canvas, config) {
@@ -34,7 +35,7 @@ export class CabinScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.08, 450);
@@ -60,6 +61,7 @@ export class CabinScene {
     this.oxygenMasks = [];
     this.timeSec = 0;
     this.quality = "high";
+    this._tmpScaleVec = new THREE.Vector3();
 
     this._setupLights();
     this._buildAircraft();
@@ -537,6 +539,7 @@ export class CabinScene {
     for (const [id, rig] of this.passengerRigs.entries()) {
       if (!seenPax.has(id)) {
         this.scene.remove(rig.root);
+        disposeObject3D(rig.root);
         this.passengerRigs.delete(id);
       }
     }
@@ -568,6 +571,7 @@ export class CabinScene {
     for (const [id, rig] of this.crewRigs.entries()) {
       if (!seenCrew.has(id)) {
         this.scene.remove(rig.root);
+        disposeObject3D(rig.root);
         this.crewRigs.delete(id);
       }
     }
@@ -593,13 +597,15 @@ export class CabinScene {
       const isFocused = it.id === focusedItemId;
       if (isFocused) focusedItem = it;
       const targetScale = isFocused ? 1.15 + Math.sin(this.timeSec * 8) * 0.04 : 1.0;
-      mesh.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), Math.min(1, dt * 14));
+      this._tmpScaleVec.set(targetScale, targetScale, targetScale);
+      mesh.scale.lerp(this._tmpScaleVec, Math.min(1, dt * 14));
       mesh.position.set(it.x, it.y + (isFocused ? 0.04 : 0), it.z);
       mesh.rotation.y = Math.sin(this.timeSec * 1.4 + it.z) * 0.12;
     }
     for (const [id, mesh] of this.itemMeshes.entries()) {
       if (!seenItems.has(id)) {
         this.scene.remove(mesh);
+        disposeObject3D(mesh);
         this.itemMeshes.delete(id);
       }
     }
@@ -635,6 +641,7 @@ export class CabinScene {
     for (const [id, mesh] of this.hazardMeshes.entries()) {
       if (!seenHaz.has(id)) {
         this.scene.remove(mesh);
+        disposeObject3D(mesh);
         this.hazardMeshes.delete(id);
       }
     }
@@ -662,6 +669,7 @@ export class CabinScene {
     for (const [id, mesh] of this.projectileMeshes.entries()) {
       if (!seenProj.has(id)) {
         this.scene.remove(mesh);
+        disposeObject3D(mesh);
         this.projectileMeshes.delete(id);
       }
     }

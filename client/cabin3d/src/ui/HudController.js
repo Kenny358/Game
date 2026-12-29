@@ -79,6 +79,7 @@ export class HudController {
     this.toastTimer = null;
     this.lastPhase = null;
     this.lastRouteKey = "";
+    this.lastTrainingPanelKey = "";
     this.muted = false;
     this.quality = readSavedQuality();
 
@@ -105,6 +106,7 @@ export class HudController {
   setMode(mode, meta = {}) {
     this.mode = mode === "cloud-training" ? "cloud-training" : "local";
     if (meta.roomCode) this.roomCode = String(meta.roomCode);
+    this.lastTrainingPanelKey = "";
 
     if (document.body) {
       document.body.dataset.hudMode = this.mode;
@@ -293,6 +295,21 @@ export class HudController {
   _renderTrainingSidePanel(onlinePlayers, items, selfId) {
     const list = this.el.taskList;
     if (!list) return;
+
+    const itemNameById = new Map();
+    for (const it of items) {
+      itemNameById.set(it.id, it.name);
+    }
+
+    const parts = [this.isOnline ? "1" : "0", String(selfId ?? "")];
+    for (const p of onlinePlayers) {
+      const heldName = p.held ? itemNameById.get(p.held) || String(p.held) : "";
+      parts.push(`${p.id}:${p.name}:${p.held || ""}:${heldName}`);
+    }
+    const panelKey = parts.join("|");
+    if (panelKey === this.lastTrainingPanelKey) return;
+    this.lastTrainingPanelKey = panelKey;
+
     list.textContent = "";
 
     const addRow = (left, right, urgent = false) => {
@@ -307,9 +324,9 @@ export class HudController {
     };
 
     for (const p of onlinePlayers) {
-      const held = p.held ? items.find((it) => it.id === p.held) : null;
+      const heldName = p.held ? itemNameById.get(p.held) || String(p.held) : null;
       const tag = p.id === selfId ? `${p.name} (你)` : p.name;
-      addRow(`🧑‍✈️ ${tag}`, held ? `手持: ${held.name}` : "空手", false);
+      addRow(`🧑‍✈️ ${tag}`, heldName ? `手持: ${heldName}` : "空手", false);
     }
 
     if (onlinePlayers.length === 0) {

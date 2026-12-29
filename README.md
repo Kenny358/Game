@@ -72,6 +72,30 @@ python tools/realtime_smoke.py
 重连互相顶号。需要临时回到旧客户端时，在已授权机舱地址末尾加
 `?client=legacy`，账号与房间检查仍然生效。
 
+### 渲染资源与浏览器回归
+
+资源所有权的 Node 测试使用真实 Three.js 对象，验证释放事件和共享资源保留；
+GPU 数量、界面布局和网络交互由本地浏览器验收工具另测：
+
+```sh
+node --test client/tests/experience.test.mjs client/tests/socket-transport.test.mjs
+node client/tests/build-probe.mjs /tmp/flight-probe-assets
+python tools/browser_probe.py --assets /tmp/flight-probe-assets --directory /tmp/flight-probe-runtime
+```
+
+在同一浏览器中分别打开 `http://localhost:8091/__probe__/launch?actor=b` 和
+`http://127.0.0.1:8091/__probe__/launch?actor=a`。两份文档使用不同来源的隔离
+会话，通过真实登录、CSRF、一次性票据和 WebSocket 运行生产客户端。
+工具会预热后执行 20 轮物品交互、5 次退出重进、HUD 更新计数、指针锁定
+拒绝回退，并在 900/560 像素的布局样本中检查边界与按钮命中。
+
+结果和 Canvas 画面保存在指定运行目录。测试角色退出时等待服务器的宽限期
+结束，确认队友模型确实被移除再重进。比较 GPU 计数时使用相同成员/物品
+状态，允许预热缓存，不能以“计数未归零”单独判断泄漏。
+
+此工具强制本地模式、独立 SQLite 目录和回环地址，使用独立 Cookie 名称，
+生产模式拒绝启动；诊断入口和驱动不包含在生产浏览器 bundle 中。
+
 页面会显示连接状态、往返延迟、在线成员、手中物品和成功递交次数。浏览器需要 WebGL 2；当前以桌面键鼠为目标，没有手机触屏操控。
 
 ## 实时同步与重连

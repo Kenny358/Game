@@ -433,4 +433,122 @@ body[data-hud-mode="local"] .training-only {
 .receipt-row .neg { color: #dc2626; }
 .receipt-row .pos { color: #15803d; }
 
+/* Responsive layout for narrow viewports (prevent top/bottom HUD clipping) */
+.top-bar {
+  flex-wrap: wrap;
+}
+
+.brand-pill, .telemetry-pill, .status-pill {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.interaction-prompt {
+  max-width: min(90vw, 560px);
+  white-space: normal;
+  text-align: center;
+}
+
+.bottom-dock {
+  flex-wrap: wrap;
+}
+
+.held-box, .controls-bar {
+  max-width: 100%;
+}
+
+@media (max-width: 960px) {
+  .top-bar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .brand-pill, .telemetry-pill, .status-pill {
+    padding: 6px 10px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+
+  .telemetry-pill {
+    gap: 10px;
+    font-size: 12px;
+  }
+
+  .metric strong {
+    font-size: 13px;
+  }
+
+  .side-panel {
+    top: 124px;
+    left: 10px;
+    width: min(220px, calc(100vw - 20px));
+    padding: 10px;
+  }
+
+  .warning-banner {
+    top: 120px;
+    max-width: 92vw;
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .bottom-dock {
+    bottom: 10px;
+    left: 10px;
+    right: 10px;
+    gap: 8px;
+  }
+
+  .held-box, .controls-bar {
+    padding: 8px 10px;
+  }
+
+  .held-box strong {
+    font-size: 13px;
+  }
+
+  .controls-bar {
+    font-size: 11px;
+    gap: 6px;
+  }
+
+  .toast {
+    bottom: 112px;
+    max-width: 90vw;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 640px) {
+  .brand-pill strong {
+    font-size: 13px;
+  }
+
+  .icon-btn {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+
+  .side-panel {
+    top: auto;
+    bottom: 118px;
+    left: 10px;
+    width: min(210px, calc(100vw - 20px));
+    max-height: 150px;
+  }
+
+  .task-list {
+    max-height: 100px;
+  }
+
+  .bottom-dock {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .toast {
+    bottom: 140px;
+  }
+}
+
 .hidden { display: none !important; }

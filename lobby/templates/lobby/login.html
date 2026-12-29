@@ -1,0 +1,20 @@
+{% extends 'lobby/base.html' %}
+{% block content %}
+<div class="auth-layout">
+  <section class="intro">
+    <p class="eyebrow">CREW CHECK-IN / 01</p>
+    <h1>朋友到齐了，<br>就准备<span>起飞。</span></h1>
+    <p class="lede">一个只属于熟人的机组室。<br>带上你的账号，和朋友一起登机。</p>
+    <div class="flight-illustration" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><svg viewBox="0 0 500 240"><path d="M50 185 Q200 40 450 115" fill="none" stroke="currentColor" stroke-dasharray="5 8" stroke-width="2"/><path class="plane" d="m274 58 104 78-9 14-107-43-49 45-14-8 31-55-49-26 7-10 60 12 34-40 15 4z"/><circle cx="50" cy="185" r="6"/><circle cx="450" cy="115" r="6"/></svg><span class="flight-label">DESTINATION: GOOD TIMES</span></div>
+    <div class="mini-spec"><span>01—06 位朋友</span><span>浏览器登机</span><span>私人账号</span></div>
+  </section>
+  <section class="card auth-card"><div class="card-kicker">BOARDING PASS <span>仅限受邀成员</span></div><h2>欢迎归队</h2><p class="muted">使用房主为你创建的账号登录。</p>
+    <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+      {% if form.non_field_errors %}<div class="error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}<label>{{ field.label }}{{ field }}{% if field.errors %}<span class="field-error">{{ field.errors }}</span>{% endif %}</label>{% endfor %}
+      <button class="button primary">进入机组室 <span>↗</span></button>
+    </form>
+    <div class="perforation"></div><p class="small muted">第一次来？登录后需要设置自己的新密码。<br>账号或临时密码失效时，请联系房主。</p>
+  </section>
+</div>
+{% endblock %}

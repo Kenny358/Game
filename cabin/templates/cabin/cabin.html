@@ -1,0 +1,14 @@
+{% load static %}<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>3D 机舱 · 小小航空</title><link rel="stylesheet" href="{% static 'lobby/cabin.css' %}"><script type="module" src="{% static 'lobby/cabin.bundle.js' %}"></script></head>
+<body><canvas id="scene" aria-label="可操作的第一人称 3D 飞机机舱" tabindex="0"></canvas>
+<div class="game-ui"><header class="flight-hud"><div class="flight-brand"><span class="wing">↗</span><div><strong>小小航空</strong><small>CREW TRAINING / 01</small></div></div><div class="live-badge"><i id="live-dot"></i><span id="network">正在连接机组…</span><span id="latency">— ms</span></div><a class="exit-link" href="{% url 'room' room.pk %}">返回机组室 ↗</a></header>
+<aside class="manifest"><p class="eyebrow">ON BOARD <span id="player-count">0 / 6</span></p><div id="players"></div><div class="manifest-footer">房间 {{ room.code }}<span id="fps">— FPS</span></div></aside>
+<div class="location-label"><span>GROUND SESSION</span><strong>小机舱，大默契。</strong><small>多人移动 / 拿取 / 递交</small></div>
+<div id="crosshair" class="crosshair"><i></i><i></i></div><div id="prompt" class="interaction hidden"></div>
+<div id="toast" class="toast hidden" role="status"></div>
+<div class="bottom-hud"><div class="inventory"><span class="inventory-icon">✦</span><div><small>手中物品</small><strong id="held-item">双手空空</strong></div></div><div class="controls"><span><kbd>W A S D</kbd> 移动</span><span><kbd>鼠标</kbd> 看向周围</span><span><kbd>E</kbd> 拿起</span><span><kbd>G</kbd> 递给队友</span><span><kbd>Q</kbd> 放下</span><span><kbd>Esc</kbd> 松开鼠标</span></div><div class="session-progress"><strong id="transfer-count">0</strong><span>次成功递交</span></div></div>
+</div>
+<div id="entry" class="entry"><section class="entry-card"><p class="eyebrow">WELCOME ABOARD</p><h1>先学会一起，<br><em>把东西递到。</em></h1><p>走进 3D 机舱，和朋友在过道相遇。<br>后舱两侧物品台有咖啡、水、餐盒和包裹。</p><div class="entry-steps"><span>01 走近物品，按 E 拿起</span><span>02 面向空手队友，按 G 递交</span><span>03 按 Q 将物品放回地面</span></div><button id="enter" disabled>正在准备机舱…</button><small>键鼠操作 · 点击画面锁定鼠标，也可按住拖动转视角<br>当前仅为地面互动训练，尚未加入驾驶与故障</small></section></div>
+<div id="fatal" class="fatal hidden" role="alert"><h2>暂时无法进入机舱</h2><p id="fatal-message"></p><a href="{% url 'room' room.pk %}">返回机组室</a><button id="retry">重新连接</button></div>
+<form id="session-form" hidden>{% csrf_token %}</form>{{ config|json_script:"cabin-config" }}
+</body></html>

@@ -1,0 +1,56 @@
+# Private beta only. Both resources use Free plans; no paid instance is requested.
+# Place this file at the repository root alongside manage.py.
+services:
+  - type: web
+    name: private-flight-beta
+    runtime: python
+    region: singapore
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: bash deploy/render-build.sh
+    startCommand: python deploy/render-start.py
+    healthCheckPath: /healthz/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.16
+      - key: HUB_ENV
+        value: production
+      - key: HUB_BIND
+        value: 0.0.0.0
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: HUB_TRUST_TLS_PROXY
+        value: "1"
+      - key: HUB_PROXY_IPS
+        value: 127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7
+      - key: DJANGO_SECRET_KEY
+        sync: false
+      - key: PGHOST
+        fromDatabase:
+          name: private-flight-beta-db
+          property: host
+      - key: PGPORT
+        fromDatabase:
+          name: private-flight-beta-db
+          property: port
+      - key: PGDATABASE
+        fromDatabase:
+          name: private-flight-beta-db
+          property: database
+      - key: PGUSER
+        fromDatabase:
+          name: private-flight-beta-db
+          property: user
+      - key: PGPASSWORD
+        fromDatabase:
+          name: private-flight-beta-db
+          property: password
+      - key: HUB_BOOTSTRAP_ACCOUNTS
+        sync: false
+databases:
+  - name: private-flight-beta-db
+    region: singapore
+    plan: free
+    databaseName: flight_beta
+    user: flight_beta
+    ipAllowList: []

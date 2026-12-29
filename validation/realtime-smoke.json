@@ -1,0 +1,19 @@
+{
+  "checks": [
+    "six authenticated clients share the same cabin",
+    "simultaneous grab has exactly one winner",
+    "handoff ownership is consistent on all six clients",
+    "six clients move concurrently with server speed limits",
+    "reconnection restores the same position and held item",
+    "a second tab replaces the old socket without duplicating the player",
+    "drop and re-pick preserve a single consistent owner on all clients",
+    "single-use admission ticket cannot be replayed",
+    "foreign origin and anonymous WebSocket handshakes rejected",
+    "six-client idle sync stays live without state divergence",
+    "logout revokes the live socket within three seconds"
+  ],
+  "clients": 6,
+  "snapshots_received": 793,
+  "local_rtt_p50_ms": 3.68,
+  "local_rtt_p95_ms": 5.29
+}

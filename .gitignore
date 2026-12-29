@@ -1,0 +1,10 @@
+.venv/
+var/
+__pycache__/
+*.pyc
+.env
+.env.*
+render-secrets.json
+private-accounts.txt
+.DS_Store
+node_modules/

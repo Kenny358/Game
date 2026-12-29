@@ -21,7 +21,8 @@ class CabinAccessTests(TestCase):
 
     def test_member_can_load_3d_page_and_ticket_is_not_in_url(self):
         page = self.client.get(reverse("cabin", args=[self.room.pk]))
-        self.assertContains(page, 'cabin3d.bundle.js')
+        self.assertContains(page, 'id="cabin-app-module" rel="modulepreload"')
+        self.assertContains(page, 'id="cabin-launcher" type="module"')
         self.assertContains(page, '3D 第一人称')
         response = self.client.post(self.url)
         self.assertEqual(response.status_code, 200)
@@ -53,6 +54,17 @@ class CabinAccessTests(TestCase):
         self.room.state = "waiting"
         self.room.save()
         self.assertEqual(self.client.post(self.url).status_code, 403)
+
+    def test_briefing_preloads_only_code_and_keeps_ticket_issuance_explicit(self):
+        before = CabinTicket.objects.count()
+        page = self.client.get(reverse("room", args=[self.room.pk]))
+        self.assertContains(page, 'rel="modulepreload"')
+        self.assertNotContains(page, 'type="module" src="/static/lobby/cabin3d-')
+        self.assertEqual(CabinTicket.objects.count(), before)
+        self.assertEqual(page["Cache-Control"], "no-store")
+        self.room.state = "waiting"
+        self.room.save()
+        self.assertNotContains(self.client.get(reverse("room", args=[self.room.pk])), 'rel="modulepreload"')
 
     def test_ticket_requires_csrf_and_new_ticket_replaces_old(self):
         self.assertEqual(client_for(self.user, csrf=True).post(self.url).status_code, 403)

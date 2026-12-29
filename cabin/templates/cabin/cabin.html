@@ -8,9 +8,10 @@
   
   
 
-  <link rel="stylesheet" href="{% static 'lobby/cabin3d.bundle.css' %}?v=08cccf3b03b6">
-  <link rel="stylesheet" href="{% static 'lobby/cabin3d-shell.css' %}?v=bf5e74d17c65">
-  <script type="module" src="{% static 'lobby/cabin3d.bundle.js' %}?v=8a55e29c7ca1"></script>
+  <link rel="stylesheet" href="{% static 'lobby/cabin3d-style-08cccf3b03b6.css' %}">
+  <link rel="stylesheet" href="{% static 'lobby/cabin3d-shell-ee136d1ea8c1.css' %}">
+  <link id="cabin-app-module" rel="modulepreload" href="{% static 'lobby/cabin3d-app-1a7979955f56.js' %}">
+  <script id="cabin-launcher" type="module" src="{% static 'lobby/cabin3d-start-5cd52443d84e.js' %}"></script>
 </head>
 <body data-hud-mode="local">
   <canvas id="scene" aria-label="胡闹航班 3D 第一人称机舱"></canvas>
@@ -148,7 +149,10 @@
   <div id="cloud-entry" class="cloud-overlay"><section class="cloud-card">
     <small>PRIVATE CREW / 3D TRAINING</small><h1>欢迎来到新机舱</h1>
     <p>房间 {{ room.code }} · 最多 6 人<br>走近物品，面向它按 E；面向空手队友按 G 递交；按 Q 放下。</p>
+    <p id="cloud-startup" class="cloud-note" role="status" aria-live="polite" data-stage="pending">正在加载 3D 资源…</p>
     <button id="cloud-enter" disabled>正在准备机舱…</button>
+    <p class="cloud-note"><span id="cloud-loading-hint">首次准备可能需要一点时间，请保持此页面。</span> <a href="{% url 'cabin' room.pk %}">重新尝试</a> · <a href="{% url 'room' room.pk %}">返回机组室</a></p>
+    <noscript><p>请启用 JavaScript 后重新尝试，或<a href="{% url 'room' room.pk %}">返回机组室</a>。</p></noscript>
     <p class="cloud-note">WASD 移动 · 鼠标转向，也可按住左键拖动 · Esc 松开鼠标<br>当前为联机训练，驾驶和故障将在后续接入。</p>
   </section></div>
   <div id="cloud-error" class="cloud-overlay hidden" role="alert"><section class="cloud-card">

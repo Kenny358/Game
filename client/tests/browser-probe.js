@@ -143,7 +143,7 @@ button("probe-sample", "记录资源", save);
 button("probe-hide", "隐藏测试面板", () => panel.classList.add("probe-hidden"));
 const yaw = document.createElement("span"); yaw.id = "probe-yaw"; panel.append(yaw, result);
 await import("../cabin3d/src/main.js");
-await until(() => probe.scene && probe.input && probe.transport?.welcomed, "正常客户端启动");
+await until(() => probe.scene && probe.input && probe.transport?.welcomed && !document.getElementById("cloud-enter").disabled, "正常客户端启动及首帧");
 probe.stage = "客户端已就绪"; update();
 const left = sessionStorage.getItem("probe-rejoins");
 if (left !== null) {

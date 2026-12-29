@@ -7,11 +7,15 @@ import subprocess
 import sys
 import tempfile
 import stat
+import hashlib
 from unittest.mock import patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import Client, SimpleTestCase, TestCase, override_settings
+from django.test import RequestFactory
+from django.http import HttpResponse
+from whitenoise.middleware import WhiteNoiseMiddleware
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from hub.network import AuthWorkGuard
@@ -98,6 +102,41 @@ class PublicBoundaryTests(TestCase):
         self.assertEqual(response.content, b"ok")
         self.assertNotIn("flight_session", response.cookies)
         self.assertEqual(self.client.post("/healthz/").status_code, 405)
+
+    def test_private_page_timing_preserves_no_store_and_contains_only_duration(self):
+        response = self.client.get("/login/")
+        self.assertEqual(response["Cache-Control"], "no-store")
+        self.assertRegex(response["Server-Timing"], r"^app;dur=[0-9]+\.[0-9]$")
+
+
+class CabinAssetCacheTests(SimpleTestCase):
+    def test_content_addressed_files_are_immutable_but_mutable_files_revalidate(self):
+        with tempfile.TemporaryDirectory(prefix="flight-static-test-") as directory:
+            root = Path(directory)
+            (root / "lobby").mkdir()
+            content = b"/* cache contract fixture */"
+            fingerprint = hashlib.sha256(content).hexdigest()[:12]
+            name = f"cabin3d-app-{fingerprint}.js"
+            (root / "lobby" / name).write_bytes(content)
+            (root / "lobby" / "cabin3d.bundle.js").write_bytes(content)
+            with override_settings(STATIC_ROOT=root, DEBUG=False, WHITENOISE_USE_FINDERS=False, WHITENOISE_AUTOREFRESH=False):
+                middleware = WhiteNoiseMiddleware(lambda request: HttpResponse("private"))
+                path = "/static/lobby/" + name
+                first = middleware(RequestFactory().get(path))
+                self.assertEqual(first.status_code, 200)
+                self.assertIn("immutable", first["Cache-Control"])
+                cached = middleware(RequestFactory().get(path, HTTP_IF_NONE_MATCH=first["ETag"]))
+                self.assertEqual(cached.status_code, 304)
+                mutable = middleware(RequestFactory().get("/static/lobby/cabin3d.bundle.js"))
+                self.assertNotIn("immutable", mutable["Cache-Control"])
+
+    def test_build_fingerprints_match_every_published_asset(self):
+        manifest = json.loads((ROOT / "validation/cabin3d-build.json").read_text())
+        for asset in manifest["assets"].values():
+            data = (ROOT / "lobby/static" / asset["path"]).read_bytes()
+            digest = hashlib.sha256(data).hexdigest()
+            self.assertEqual(digest, asset["sha256"])
+            self.assertIn(digest[:12], asset["path"])
 
 
 class CloudConfigurationTests(SimpleTestCase):

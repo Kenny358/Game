@@ -3,6 +3,7 @@ from django.utils import timezone
 from django.conf import settings
 from django.core.exceptions import DisallowedHost
 from django.http import HttpResponseBadRequest
+from time import perf_counter
 
 
 def peer_ip(request):
@@ -15,6 +16,7 @@ class ResponseBoundaryMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        started = perf_counter()
         try:
             request.get_host()
         except DisallowedHost:
@@ -29,6 +31,7 @@ class ResponseBoundaryMiddleware:
         )
         response["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), fullscreen=(self)"
         response["Cache-Control"] = "no-store"
+        response["Server-Timing"] = f"app;dur={max(0.0, (perf_counter() - started) * 1000):.1f}"
         return response
 
 

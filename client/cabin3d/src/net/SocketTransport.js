@@ -28,7 +28,7 @@ export class SocketTransport extends BaseTransport {
 
   async connect() {
     if (this.ws || this.ticketController) throw new Error("请刷新页面后重新连接");
-    this._status("正在申请登机票据…");
+    this._status("正在申请登机票据…", false, { startupStage: "ticket" });
     this.ticketController = new AbortController();
     const timer = setTimeout(() => this.ticketController.abort(), this.ticketTimeoutMs);
     let credentials;
@@ -64,10 +64,11 @@ export class SocketTransport extends BaseTransport {
       this.cancelConnect = () => fail("连接已取消");
       this.connectTimer = setTimeout(() => fail("机舱握手超时，请重试"), this.connectTimeoutMs);
       const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+      this._status("正在建立联机连接…", false, { startupStage: "socket" });
       this.ws = new WebSocket(`${scheme}//${location.host}${this.cabinConfig.socketPath}`);
       this.ws.onopen = () => {
         if (this.ended) return;
-        this._status("正在连接同舱机组…");
+        this._status("正在连接同舱机组…", false, { startupStage: "handshake" });
         this.ws.send(JSON.stringify({ type: "hello", protocol: 1, ticket: credentials.ticket }));
       };
       this.ws.onmessage = ({ data }) => {

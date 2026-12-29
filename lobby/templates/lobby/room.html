@@ -1,4 +1,5 @@
 {% extends 'lobby/base.html' %}
+{% block preload %}{% if room.state == 'briefing' %}{% include 'lobby/cabin3d-preload.html' %}{% endif %}{% endblock %}
 {% block content %}
 <section id="room" data-state-url="{% url 'state' room.pk %}" data-state="{{ room.state }}" data-self="{{ user.pk }}" data-host="{{ room.host_id }}">
 <div class="room-heading"><div><p class="eyebrow">PRIVATE DEPARTURE / CO-OP FLIGHT</p><h1 class="compact">{% if room.state == 'briefing' %}出发前，碰个头。{% else %}机组集合中<span>。</span>{% endif %}</h1><p class="muted" id="connection-status" role="status">每两秒同步机组状态</p></div><div class="room-ticket"><span>ROOM CODE</span><strong id="room-code">{{ room.code }}</strong><small id="room-lock">{% if room.locked %}房间已锁定{% else %}持码成员可加入{% endif %}</small></div></div>

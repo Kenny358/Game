@@ -72,6 +72,35 @@ python tools/realtime_smoke.py
 重连互相顶号。需要临时回到旧客户端时，在已授权机舱地址末尾加
 `?client=legacy`，账号与房间检查仍然生效。
 
+### 首次打开与进入机舱
+
+Render Free 在无入站流量 15 分钟后会休眠，下次请求唤醒通常约需一分钟。
+这段等待发生在页面返回前，游戏内加载条无法消除；当前继续保持免费服务。
+提前打开一次链接、等登录页出现后再邀请朋友测试即可，不添加定时保活服务。
+参见 [Render 免费服务说明](https://render.com/docs/free#spinning-down-on-idle)。
+
+成员进入简报后，只预载机舱代码，不执行游戏、不申请票据、不建立 WebSocket。
+进入机舱时，小入口先显示资源、验证、连接、同步、场景和首帧的实际阶段；
+第一帧绘制成功后进入按钮才启用。准备失败可重试或返回，长时间等待也保留退出入口。
+构建器为 app/start/style/shell 生成含内容指纹的文件名，WhiteNoise 仅对这些文件
+启用 immutable 缓存并提供预压缩资源。私人页面、会话与票据继续 no-store。
+
+定位耗时时可看 Navigation/Resource Timing、`cabin:startup:*` 的 Performance marks
+和动态响应的 `Server-Timing: app;dur=...`；只包含时长，不上传诊断记录。
+“首个页面首字节慢”和“已进入后的 RTT”需要分别测量。
+
+可复跑生产资源的浏览器启动验收（复用下方构建好的 probe 目录）：
+
+```sh
+python tools/browser_probe.py --assets /tmp/flight-probe-assets --directory /tmp/flight-startup-runtime --port 8096 --deployed-static --ticket-delay-ms 200 --asset-delay-ms 500
+```
+
+打开 `http://127.0.0.1:8096/__probe__/launch?actor=a&kind=startup&series=example&prepare=1`，
+会经过真实登录与简报页后使用生产脚本，保存 3 个启动样本；不加 `prepare=1` 可测直接进入。
+人为延迟只用于可控实验，不能当成公网提速幅度。用 `fault=asset`、`fault=ticket`
+或 `fault=frame` 可分别检查资源加载、登机失败和首帧失败的回退入口。
+全部诊断地址只存在于本地测试服务，生产应用不导入这些路由。
+
 ### 渲染资源与浏览器回归
 
 资源所有权的 Node 测试使用真实 Three.js 对象，验证释放事件和共享资源保留；

@@ -6,12 +6,14 @@ import { CabinScene } from "./render/CabinScene.js";
 import { InputController } from "./input/InputController.js";
 import { SoundEngine } from "./audio/SoundEngine.js";
 import { HudController } from "./ui/HudController.js";
+import { startupStage, startupFailure } from "./Startup.js";
 
 async function bootstrap() {
   const embedded = document.getElementById("cabin-config");
   const cloud = Boolean(embedded);
   // Invalid embedded configuration must fail visibly, never fall back to a local game.
   const cabinCfg = cloud ? JSON.parse(embedded.textContent) : null;
+  if (cloud) startupStage("config");
   const config = await loadGameConfig();
   if (cloud) applyServerLayout(config, cabinCfg.layout);
   const canvas = document.getElementById("scene");
@@ -20,6 +22,7 @@ async function bootstrap() {
   const transport = cloud ? new SocketTransport(cabinCfg, config) : new LocalTransport(config, "机长 · 你");
   let scene = null, latestSnapshot = null, selfId = cabinCfg?.self ?? 1;
   let connected = !cloud, entered = !cloud, running = true;
+  let firstFrame = true;
   let lastTime = performance.now(), inputAcc = 0;
   let fpsAt = lastTime, frames = 0, fps = 0, summaryText = "";
   const entry = document.getElementById("cloud-entry");
@@ -87,6 +90,7 @@ async function bootstrap() {
   }
 
   transport.onStatus((status) => {
+    if (cloud && status.startupStage) startupStage(status.startupStage);
     connected = Boolean(status.connected);
     hud.setNetStatus(status);
     syncEnabled();
@@ -143,9 +147,14 @@ async function bootstrap() {
     input.yaw = self?.yaw ?? 0;
     input.pitch = self?.pitch ?? -0.05;
   }
+  if (cloud) {
+    startupStage("scene");
+    // Yield before synchronous scene creation so the stage can reach the screen.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
   try { scene = new CabinScene(canvas, config); }
   catch (error) { transport.disconnect(); throw error; }
-  if (enter) { enter.disabled = false; enter.textContent = "进入 3D 机舱"; }
+  if (cloud) startupStage("frame");
   syncEnabled();
 
   function frame(now) {
@@ -168,7 +177,20 @@ async function bootstrap() {
       const summary = document.getElementById("cloud-summary");
       const nextSummary = `${count} / 6 人在线 · ${snapshot.transfers} 次成功递交 · ${fps || "—"} FPS`;
       if (summary && nextSummary !== summaryText) { summary.textContent = nextSummary; summaryText = nextSummary; }
-      scene.render(snapshot, selfId, charge, dt, hint?.type === "grab" ? hint.item : null);
+      try { scene.render(snapshot, selfId, charge, dt, hint?.type === "grab" ? hint.item : null); }
+      catch (error) {
+        if (!firstFrame || !cloud) throw error;
+        running = false; transport.disconnect();
+        startupFailure("3D 画面初始化失败，请重试或更换支持 WebGL 的浏览器。");
+        return;
+      }
+      if (firstFrame) {
+        firstFrame = false;
+        if (cloud && connected) {
+          startupStage("ready");
+          if (enter) { enter.disabled = false; enter.textContent = "进入 3D 机舱"; }
+        }
+      }
     }
     requestAnimationFrame(frame);
   }
@@ -179,8 +201,5 @@ bootstrap().catch((error) => {
   console.error("机舱启动失败:", error.message);
   const status = document.getElementById("net-status");
   if (status) status.textContent = `启动失败：${error.message}`;
-  const message = document.getElementById("cloud-error-message");
-  if (message) message.textContent = error.message;
-  document.getElementById("cloud-entry")?.classList.add("hidden");
-  document.getElementById("cloud-error")?.classList.remove("hidden");
+  startupFailure(error.message);
 });

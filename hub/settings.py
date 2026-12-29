@@ -7,6 +7,7 @@ from ipaddress import ip_network
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
+from .assets import immutable_cabin_file
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RUN_MODE = os.environ.get("HUB_ENV", "local")
@@ -145,6 +146,12 @@ DATA_UPLOAD_MAX_NUMBER_FIELDS = 20
 FILE_UPLOAD_MAX_MEMORY_SIZE = 0
 STATIC_URL = "/static/"
 STATIC_ROOT = DATA_DIR / "static"
+WHITENOISE_IMMUTABLE_FILE_TEST = immutable_cabin_file
+if PRODUCTION:
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+    }
 LANGUAGE_CODE = "zh-hans"
 TIME_ZONE = "UTC"
 USE_TZ = True

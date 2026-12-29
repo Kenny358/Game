@@ -1,14 +1,160 @@
-{% load static %}<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>3D 机舱 · 小小航空</title><link rel="stylesheet" href="{% static 'lobby/cabin.css' %}"><script type="module" src="{% static 'lobby/cabin.bundle.js' %}"></script></head>
-<body><canvas id="scene" aria-label="可操作的第一人称 3D 飞机机舱" tabindex="0"></canvas>
-<div class="game-ui"><header class="flight-hud"><div class="flight-brand"><span class="wing">↗</span><div><strong>小小航空</strong><small>CREW TRAINING / 01</small></div></div><div class="live-badge"><i id="live-dot"></i><span id="network">正在连接机组…</span><span id="latency">— ms</span></div><a class="exit-link" href="{% url 'room' room.pk %}">返回机组室 ↗</a></header>
-<aside class="manifest"><p class="eyebrow">ON BOARD <span id="player-count">0 / 6</span></p><div id="players"></div><div class="manifest-footer">房间 {{ room.code }}<span id="fps">— FPS</span></div></aside>
-<div class="location-label"><span>GROUND SESSION</span><strong>小机舱，大默契。</strong><small>多人移动 / 拿取 / 递交</small></div>
-<div id="crosshair" class="crosshair"><i></i><i></i></div><div id="prompt" class="interaction hidden"></div>
-<div id="toast" class="toast hidden" role="status"></div>
-<div class="bottom-hud"><div class="inventory"><span class="inventory-icon">✦</span><div><small>手中物品</small><strong id="held-item">双手空空</strong></div></div><div class="controls"><span><kbd>W A S D</kbd> 移动</span><span><kbd>鼠标</kbd> 看向周围</span><span><kbd>E</kbd> 拿起</span><span><kbd>G</kbd> 递给队友</span><span><kbd>Q</kbd> 放下</span><span><kbd>Esc</kbd> 松开鼠标</span></div><div class="session-progress"><strong id="transfer-count">0</strong><span>次成功递交</span></div></div>
-</div>
-<div id="entry" class="entry"><section class="entry-card"><p class="eyebrow">WELCOME ABOARD</p><h1>先学会一起，<br><em>把东西递到。</em></h1><p>走进 3D 机舱，和朋友在过道相遇。<br>后舱两侧物品台有咖啡、水、餐盒和包裹。</p><div class="entry-steps"><span>01 走近物品，按 E 拿起</span><span>02 面向空手队友，按 G 递交</span><span>03 按 Q 将物品放回地面</span></div><button id="enter" disabled>正在准备机舱…</button><small>键鼠操作 · 点击画面锁定鼠标，也可按住拖动转视角<br>当前仅为地面互动训练，尚未加入驾驶与故障</small></section></div>
-<div id="fatal" class="fatal hidden" role="alert"><h2>暂时无法进入机舱</h2><p id="fatal-message"></p><a href="{% url 'room' room.pk %}">返回机组室</a><button id="retry">重新连接</button></div>
-<form id="session-form" hidden>{% csrf_token %}</form>{{ config|json_script:"cabin-config" }}
-</body></html>
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>胡闹航班 · ALL PASSENGERS BUCKLE UP (Web 3D)</title>
+  
+  
+
+  <link rel="stylesheet" href="{% static 'lobby/cabin3d.bundle.css' %}">
+  <link rel="stylesheet" href="{% static 'lobby/cabin3d-shell.css' %}">
+  <script type="module" src="{% static 'lobby/cabin3d.bundle.js' %}"></script>
+</head>
+<body data-hud-mode="local">
+  <canvas id="scene" aria-label="胡闹航班 3D 第一人称机舱"></canvas>
+
+  <div class="hud-layer">
+    <header class="top-bar">
+      <div class="brand-pill">
+        <div>
+          <strong>✈️ 胡闹航班 · TRASH JETS</strong>
+          <small id="quota-text">Day 1 · 第 1/3 趟 · 资金 $0 / 配额 $1500</small>
+        </div>
+      </div>
+
+      <!-- Local full-flight telemetry (hidden in cloud-training mode) -->
+      <div id="telemetry-pill" class="telemetry-pill local-only">
+        <div class="metric"><span>空速</span><strong id="m-speed">0 km/h</strong></div>
+        <div class="metric"><span>高度</span><strong id="m-alt">0 m</strong></div>
+        <div class="metric"><span>剩余航程</span><strong id="m-dist">24.0 km</strong></div>
+        <div class="metric"><span>船体</span><strong id="m-hull" class="ok">100%</strong></div>
+        <div class="metric"><span>燃油</span><strong id="m-fuel">100%</strong></div>
+        <div class="metric"><span>自动驾驶</span><strong id="m-ap" class="warn">OFF</strong></div>
+        <div class="metric"><span>起落架</span><strong id="m-gear" class="warn">放下</strong></div>
+      </div>
+
+      <!-- Cloud training telemetry (shown only in cloud-training mode) -->
+      <div id="training-pill" class="telemetry-pill training-only hidden">
+        <div class="metric"><span>房间</span><strong id="tr-room">--</strong></div>
+        <div class="metric"><span>在线机组</span><strong id="tr-online" class="ok">0 人</strong></div>
+        <div class="metric"><span>实测延迟</span><strong id="tr-rtt">测量中…</strong></div>
+        <div class="metric"><span>递交次数</span><strong id="tr-transfers">0</strong></div>
+      </div>
+
+      <div class="status-pill">
+        <span id="net-status">正在初始化机舱…</span>
+        <button id="quality-btn" class="icon-btn" type="button">✨ 标准画质</button>
+        <button id="mute-btn" class="icon-btn" type="button">🔊 音效</button>
+        <button id="help-btn" class="icon-btn" type="button">❓ 键位 [H]</button>
+      </div>
+    </header>
+
+    <aside class="side-panel">
+      <h4 id="side-panel-title">📋 客舱实时突发清单</h4>
+      <div id="task-list" class="task-list"></div>
+    </aside>
+
+    <div id="warning-banner" class="warning-banner hidden"></div>
+    <div class="crosshair"></div>
+    <div id="throw-bar" class="throw-bar hidden"><i id="throw-fill"></i></div>
+    <div id="interaction-prompt" class="interaction-prompt hidden"></div>
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <footer class="bottom-dock">
+      <div class="held-box">
+        <small>当前手持</small>
+        <strong id="held-item">双手空空（按 [E] 拾取 · 按 [R] 扇巴掌）</strong>
+      </div>
+      <div id="controls-local" class="controls-bar local-only">
+        <span><kbd>WASD</kbd>移动/俯仰滚转</span>
+        <span><kbd>E</kbd>互动/入座/加热/胶带</span>
+        <span><kbd>R</kbd>扇巴掌追债</span>
+        <span><kbd>左键</kbd>发射软木塞/喇叭</span>
+        <span><kbd>右键长按</kbd>蓄力投掷</span>
+        <span><kbd>Q</kbd>放下</span>
+        <span><kbd>G</kbd>递给队友</span>
+        <span><kbd>C</kbd>机顶蹲下防风</span>
+        <span><kbd>Shift/Ctrl</kbd>油门/刹车</span>
+        <span><kbd>P</kbd>自动驾驶</span>
+        <span><kbd>L</kbd>起落架</span>
+        <span><kbd>B</kbd>机长广播</span>
+      </div>
+      <div id="controls-training" class="controls-bar training-only hidden">
+        <span><kbd>WASD</kbd>移动</span>
+        <span><kbd>鼠标</kbd>视角（点击画面锁定）</span>
+        <span><kbd>E</kbd>靠近并面向物品拿取</span>
+        <span><kbd>Q</kbd>或<kbd>右键</kbd>放下物品</span>
+        <span><kbd>G</kbd>靠近并面向空手队友递交</span>
+        <span><kbd>H</kbd>联机说明</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Route Selection Departure Board (local mode only) -->
+  <div id="briefing-overlay" class="overlay local-only">
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h1>🛫 垃圾航空 · 航班签派大屏</h1>
+          <p id="briefing-sub" class="sub">选择本趟航线，3 趟内完成配额否则全员卷铺盖！</p>
+        </div>
+        <label>
+          <input id="ai-toggle" type="checkbox" checked />
+          <span>启用 AI 副乘队友「小航」</span>
+        </label>
+      </div>
+      <div id="route-grid" class="route-grid"></div>
+      <p>
+        💡 <strong>玩法速览</strong>：选航线后先关后登机门，坐进驾驶舱按 <strong>Shift</strong> 加速至 <strong>220 km/h</strong> 按 <strong>S</strong> 拉起机头，爬升后按 <strong>P</strong> 开自动驾驶回客舱照顾 6 种奇葩乘客！小心微波炉 7 秒熟/12 秒着火、鬼祟乘客偷钱（按 <strong>R</strong> 扇巴掌追回）、真相追寻者偷开舱门，以及引擎起火/机翼结冰时爬机尾梯子上机顶手修！
+      </p>
+    </section>
+  </div>
+
+  <!-- Flight Debrief Thermal Receipt (local mode only) -->
+  <div id="debrief-overlay" class="overlay hidden local-only">
+    <section class="panel">
+      <div id="receipt-box" class="receipt"></div>
+      <button id="continue-btn" class="primary-btn" type="button">前往下一趟航线签派 ↗</button>
+    </section>
+  </div>
+
+  <!-- Help Modal (adapts content between local & cloud-training modes) -->
+  <div id="help-overlay" class="overlay hidden">
+    <section class="panel">
+      <div class="panel-header">
+        <h1 id="help-title">📖 机组操作与彩蛋手册</h1>
+        <button id="close-help-btn" class="icon-btn" type="button">关闭 [H]</button>
+      </div>
+      <div id="help-local-body">
+        <p><strong>1. 飞行操控（坐上驾驶位后）：</strong><code>Shift</code> 加油门、<code>Ctrl</code> 减油门/跑道刹车、<code>Space</code> 过载加速或跑道刹车、<code>S/W</code> 拉起/压低机头、<code>A/D</code> 左右转向、<code>P</code> 自动驾驶、<code>L</code> 起落架、<code>F</code> 襟翼、<code>B</code> 沙雕机长广播。</p>
+        <p><strong>2. 客舱与微波炉：</strong>乘客点热餐时，先拿「冷冻航空餐」放进后舱微波炉等 7 秒“叮”一声取出，超 12 秒不取会直接着火！</p>
+        <p><strong>3. 招牌整活彩蛋：</strong>对偷钱的鬼祟乘客按 <code>R</code> 扇巴掌追回 $20；拿「银色胶带」按 <code>E</code> 把乱跑乘客缠死在座位；拿「软木塞枪/大喇叭」按左键镇压闹事乘客；拿任意物品按 <code>Q</code> / 右键短按放下，右键长按蓄力抛出！</p>
+        <p><strong>4. 高空机顶检修：</strong>引擎起火、机翼结冰或天线折断时，拿对应工具从机尾黄色梯子爬上机顶，按 <code>F</code> 随手关舱盖（3秒不关会被风撕飞），按住 <code>C</code> 蹲下防侧风吹下机翼！</p>
+      </div>
+      <div id="help-training-body" class="hidden">
+        <p><strong>1. 当前模式（云端联机训练 V1）：</strong>本阶段重点验证多人同舱移动、拿取、放下与递交的一致性；驾驶、配额、航线、故障、扇巴掌和投掷将在后续联机阶段接入。</p>
+        <p><strong>2. 移动与视角：</strong>点击 3D 画面锁定鼠标（按 <code>Esc</code> 解锁，也支持按住左键拖动转向），使用 <code>WASD</code> 在客舱过道内移动。</p>
+        <p><strong>3. 拿取、放下与递交：</strong>空手靠近物品（约 1.8m 内）并面向它，待金色提示亮起后按 <code>E</code> 拿取；手持物品时按 <code>Q</code> 或鼠标右键放下；靠近空手队友（约 1.7m 内）并面向他按 <code>G</code> 递交。所有操作以服务端结果为准。</p>
+        <p><strong>4. 流畅度优化：</strong>如果画面帧率偏低，可点击右上角 <strong>「低画质」</strong> 按钮关闭阴影与次要装饰，优先保证移动与物品辨识流畅。</p>
+      </div>
+    </section>
+  </div>
+
+  
+
+  <nav class="cloud-room-bar"><a href="{% url 'room' room.pk %}">← 返回机组室</a><span id="cloud-summary">正在连接同舱队友…</span></nav>
+  <div id="cloud-entry" class="cloud-overlay"><section class="cloud-card">
+    <small>PRIVATE CREW / 3D TRAINING</small><h1>欢迎来到新机舱</h1>
+    <p>房间 {{ room.code }} · 最多 6 人<br>走近物品，面向它按 E；面向空手队友按 G 递交；按 Q 放下。</p>
+    <button id="cloud-enter" disabled>正在准备机舱…</button>
+    <p class="cloud-note">WASD 移动 · 鼠标转向，也可按住左键拖动 · Esc 松开鼠标<br>当前为联机训练，驾驶和故障将在后续接入。</p>
+  </section></div>
+  <div id="cloud-error" class="cloud-overlay hidden" role="alert"><section class="cloud-card">
+    <h1>暂时无法继续联机</h1><p id="cloud-error-message">连接已中断。</p>
+    <button id="cloud-retry">重新连接</button><a href="{% url 'room' room.pk %}">返回机组室</a>
+  </section></div>
+  <form id="session-form" hidden>{% csrf_token %}</form>{{ config|json_script:"cabin-config" }}
+</body>
+</html>

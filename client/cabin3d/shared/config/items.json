@@ -1,0 +1,24 @@
+{
+  "items": [
+    { "id": "coffee", "kind": "coffee", "name": "热咖啡", "category": "service", "infinite": true, "x": 1.26, "y": 0.99, "z": 4.18, "color": "#6f4e37" },
+    { "id": "soda", "kind": "soda", "name": "冰镇汽水", "category": "service", "infinite": true, "x": 1.26, "y": 0.99, "z": 4.62, "color": "#0ea5e9" },
+    { "id": "frozen_meal", "kind": "frozen_meal", "name": "冷冻航空餐", "category": "service", "infinite": true, "x": 1.26, "y": 0.99, "z": 5.06, "color": "#93c5fd" },
+    { "id": "pillow", "kind": "pillow", "name": "云朵抱枕", "category": "service", "infinite": true, "x": -1.26, "y": 0.99, "z": 4.02, "color": "#f472b6" },
+    { "id": "extinguisher", "kind": "extinguisher", "name": "灭火器", "category": "tool", "infinite": false, "x": -1.26, "y": 1.04, "z": 4.46, "color": "#dc2626" },
+    { "id": "mop", "kind": "mop", "name": "清洁拖把", "category": "tool", "infinite": false, "x": -1.26, "y": 1.02, "z": 4.86, "color": "#38bdf8" },
+    { "id": "ice_hammer", "kind": "ice_hammer", "name": "破冰锤", "category": "tool", "infinite": false, "x": -1.26, "y": 1.0, "z": 5.2, "color": "#f59e0b" },
+    { "id": "duct_tape", "kind": "duct_tape", "name": "银色胶带", "category": "tool", "infinite": false, "x": -1.26, "y": 0.99, "z": 5.5, "color": "#cbd5e1" },
+    { "id": "cork_blaster", "kind": "cork_blaster", "name": "软木塞枪", "category": "gag", "infinite": false, "x": 1.26, "y": 1.0, "z": 5.52, "color": "#f97316" },
+    { "id": "megaphone", "kind": "megaphone", "name": "大喇叭", "category": "gag", "infinite": false, "x": 1.26, "y": 1.02, "z": 3.84, "color": "#eab308" }
+  ],
+  "serviceNeeds": [
+    { "kind": "coffee", "label": "热咖啡", "icon": "☕", "reward": 45, "duration": 44 },
+    { "kind": "soda", "label": "冰镇汽水", "icon": "🥤", "reward": 38, "duration": 42 },
+    { "kind": "hot_meal", "label": "热航空餐", "icon": "🍱", "reward": 75, "duration": 52 },
+    { "kind": "pillow", "label": "云朵抱枕", "icon": "🛏️", "reward": 42, "duration": 44 }
+  ],
+  "microwave": {
+    "cookSeconds": 7.0,
+    "burnSeconds": 12.5
+  }
+}

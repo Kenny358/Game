@@ -12,6 +12,7 @@ from lobby.models import CabinTicket, Membership
 from lobby.services import limited, mutation
 from lobby.views import authorized_room
 from .auth import digest
+from .layout import public_layout
 
 
 @login_required
@@ -23,10 +24,12 @@ def cabin_view(request, room_id):
             messages.info(request, "请先由房主在成员准备好后打开航班简报。")
             return redirect("room", room_id=room_id)
         Membership.objects.filter(pk=seat.pk).update(last_seen=timezone.now())
-    return render(request, "cabin/cabin.html", {"room": seat.room, "config": {
+    template = "cabin/cabin_legacy.html" if request.GET.get("client") == "legacy" else "cabin/cabin.html"
+    return render(request, template, {"room": seat.room, "config": {
         "room": str(room_id), "code": seat.room.code, "name": request.user.username,
         "self": request.user.pk, "ticketUrl": f"/rooms/{room_id}/cabin/ticket/",
         "socketPath": f"/ws/cabin/{room_id}/", "roomUrl": f"/rooms/{room_id}/",
+        "mode": "cloud-training", "layout": public_layout(),
     }})
 
 

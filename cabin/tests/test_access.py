@@ -21,14 +21,28 @@ class CabinAccessTests(TestCase):
 
     def test_member_can_load_3d_page_and_ticket_is_not_in_url(self):
         page = self.client.get(reverse("cabin", args=[self.room.pk]))
-        self.assertContains(page, 'cabin.bundle.js')
-        self.assertContains(page, '第一人称 3D')
+        self.assertContains(page, 'cabin3d.bundle.js')
+        self.assertContains(page, '3D 第一人称')
         response = self.client.post(self.url)
         self.assertEqual(response.status_code, 200)
         ticket = response.json()["ticket"]
         self.assertEqual(CabinTicket.objects.get().token_digest, digest(ticket))
         self.assertNotEqual(CabinTicket.objects.get().token_digest, ticket)
         self.assertEqual(response["Cache-Control"], "no-store")
+
+    def test_new_client_has_training_controls_and_authoritative_layout_without_cdn(self):
+        page = self.client.get(reverse("cabin", args=[self.room.pk]))
+        for identifier in ("scene", "training-pill", "tr-room", "tr-online", "cloud-enter", "cloud-retry", "session-form", "cabin-config"):
+            self.assertContains(page, f'id="{identifier}"')
+        self.assertContains(page, '"speed": 2.25')
+        self.assertNotContains(page, "unpkg.com")
+        self.assertNotContains(page, "importmap")
+        self.assertNotContains(page, "style=")
+
+    def test_legacy_fallback_keeps_the_same_private_boundary(self):
+        url = reverse("cabin", args=[self.room.pk]) + "?client=legacy"
+        self.assertContains(self.client.get(url), "cabin.bundle.js")
+        self.assertEqual(client_for(self.other).get(url).status_code, 404)
 
     def test_nonmember_cannot_load_scene_or_issue_ticket(self):
         client = client_for(self.other)

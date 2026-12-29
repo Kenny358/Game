@@ -1,0 +1,19 @@
+{
+  "name": "all-passengers-buckle-up-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Web 3D First-Person Co-op Airline Chaos Game (\u80e1\u95f9\u822a\u73ed)",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "build:embed": "BUILD_MODE=embed vite build"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "vite": "6.4.6"
+  }
+}

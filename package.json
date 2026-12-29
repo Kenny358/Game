@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild client/cabin.js --bundle --format=esm --target=es2022 --minify --legal-comments=eof --outfile=lobby/static/lobby/cabin.bundle.js"
+    "build": "node client/build-cabin.mjs",
+    "build:legacy": "esbuild client/cabin.js --bundle --format=esm --target=es2022 --minify --legal-comments=eof --outfile=lobby/static/lobby/cabin.bundle.js"
   },
   "dependencies": {
     "esbuild": "0.28.2",

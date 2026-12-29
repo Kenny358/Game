@@ -1,0 +1,81 @@
+{
+  "types": {
+    "cabin_fire": {
+      "label": "客舱起火",
+      "zone": "cabin",
+      "tool": "extinguisher",
+      "toolLabel": "灭火器",
+      "hullDps": 0.75,
+      "reward": 70,
+      "disablesAutopilot": false
+    },
+    "vomit": {
+      "label": "晕机污渍",
+      "zone": "cabin",
+      "tool": "mop",
+      "toolLabel": "清洁拖把",
+      "hullDps": 0.0,
+      "moodDps": 0.9,
+      "reward": 40,
+      "disablesAutopilot": false
+    },
+    "hull_breach": {
+      "label": "舷窗破洞",
+      "zone": "cabin",
+      "tool": "duct_tape",
+      "toolLabel": "银色胶带",
+      "hullDps": 0.35,
+      "suction": true,
+      "reward": 80,
+      "disablesAutopilot": false
+    },
+    "power_out": {
+      "label": "客舱跳闸断电",
+      "zone": "cabin",
+      "tool": null,
+      "toolLabel": "空手合电闸",
+      "hullDps": 0.0,
+      "reward": 65,
+      "disablesAutopilot": true
+    },
+    "engine_fire": {
+      "label": "机翼引擎起火",
+      "zone": "roof",
+      "tool": "extinguisher",
+      "toolLabel": "灭火器",
+      "hullDps": 0.9,
+      "reward": 120,
+      "disablesAutopilot": true
+    },
+    "wing_ice": {
+      "label": "机翼严重结冰",
+      "zone": "roof",
+      "tool": "ice_hammer",
+      "toolLabel": "破冰锤",
+      "hullDps": 0.15,
+      "reward": 100,
+      "disablesAutopilot": true
+    },
+    "antenna_broken": {
+      "label": "机顶天线折断",
+      "zone": "roof",
+      "tool": "duct_tape",
+      "toolLabel": "银色胶带",
+      "hullDps": 0.0,
+      "reward": 95,
+      "disablesAutopilot": true
+    }
+  },
+  "roofHatchTear": {
+    "minAltitudeM": 60,
+    "minSpeedKmh": 270,
+    "tearSeconds": 3.0
+  },
+  "costs": {
+    "hullRepairPerPercent": 8,
+    "crashWreckFee": 600,
+    "waterRescueFee": 480,
+    "offCourseFineNear": 20,
+    "offCourseFineFar": 40
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "archetypes": [
+    {
+      "id": "nervous_flyer",
+      "name": "胆小乘客",
+      "baseFare": 68,
+      "shirt": "#3b82f6",
+      "hair": "#451a03",
+      "skin": "#ffdbac",
+      "accessory": "glasses",
+      "note": "一遇颠簸就解安全带尖叫乱跑",
+      "unbuckleOnTurbulence": 0.85,
+      "wanderChance": 0.45
+    },
+    {
+      "id": "truth_seeker",
+      "name": "真相追寻者",
+      "baseFare": 82,
+      "shirt": "#7c3aed",
+      "hair": "#1e293b",
+      "skin": "#f1c27d",
+      "accessory": "tinfoil",
+      "note": "总想偷偷去拉紧急舱门验证地平说",
+      "unbuckleOnTurbulence": 0.55,
+      "wanderChance": 0.7
+    },
+    {
+      "id": "air_marshal",
+      "name": "便衣空警",
+      "baseFare": 74,
+      "shirt": "#1e3a5f",
+      "hair": "#0f172a",
+      "skin": "#e0ac69",
+      "accessory": "shades",
+      "note": "帮押乱跑乘客；满意度<22%会反手逮捕你",
+      "unbuckleOnTurbulence": 0.05,
+      "wanderChance": 0.0
+    },
+    {
+      "id": "shifty_character",
+      "name": "鬼祟乘客",
+      "baseFare": 108,
+      "shirt": "#374151",
+      "hair": "#111827",
+      "skin": "#f1c27d",
+      "accessory": "fedora",
+      "note": "趁没人偷偷摸走$20，按R扇巴掌可打回",
+      "unbuckleOnTurbulence": 0.35,
+      "wanderChance": 0.25
+    },
+    {
+      "id": "sunburnt_tourist",
+      "name": "晒伤游客",
+      "baseFare": 62,
+      "shirt": "#ec4899",
+      "hair": "#fbbf24",
+      "skin": "#fca5a5",
+      "accessory": "cap",
+      "note": "胃很脆弱，颠簸时容易制造绿泡污渍",
+      "unbuckleOnTurbulence": 0.3,
+      "wanderChance": 0.15
+    },
+    {
+      "id": "bulk_bro",
+      "name": "增肌壮汉",
+      "baseFare": 88,
+      "shirt": "#10b981",
+      "hair": "#78350f",
+      "skin": "#d99b66",
+      "accessory": "headband",
+      "note": "疯狂想吃热航空餐，饿了会狂躁",
+      "unbuckleOnTurbulence": 0.25,
+      "wanderChance": 0.2
+    }
+  ],
+  "rules": {
+    "tapeSatisfactionPenalty": 8,
+    "slapInnocentPenalty": 12,
+    "airMarshalArrestMood": 22,
+    "airMarshalPatrolCooldown": 16,
+    "airMarshalArrestDuration": 5.0,
+    "shiftyStealAmount": 20,
+    "shiftyStealInterval": 24,
+    "lawsuitPerLostPassenger": 180
+  }
+}

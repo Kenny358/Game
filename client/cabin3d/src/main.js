@@ -1,0 +1,186 @@
+import "./ui/styles.css";
+import { loadGameConfig, applyServerLayout } from "../shared/config/loader.js";
+import { LocalTransport } from "./net/LocalTransport.js";
+import { SocketTransport } from "./net/SocketTransport.js";
+import { CabinScene } from "./render/CabinScene.js";
+import { InputController } from "./input/InputController.js";
+import { SoundEngine } from "./audio/SoundEngine.js";
+import { HudController } from "./ui/HudController.js";
+
+async function bootstrap() {
+  const embedded = document.getElementById("cabin-config");
+  const cloud = Boolean(embedded);
+  // Invalid embedded configuration must fail visibly, never fall back to a local game.
+  const cabinCfg = cloud ? JSON.parse(embedded.textContent) : null;
+  const config = await loadGameConfig();
+  if (cloud) applyServerLayout(config, cabinCfg.layout);
+  const canvas = document.getElementById("scene");
+  canvas.tabIndex = 0;
+  const sound = new SoundEngine();
+  const transport = cloud ? new SocketTransport(cabinCfg, config) : new LocalTransport(config, "机长 · 你");
+  let scene = null, latestSnapshot = null, selfId = cabinCfg?.self ?? 1;
+  let connected = !cloud, entered = !cloud, running = true;
+  let lastTime = performance.now(), inputAcc = 0;
+  let fpsAt = lastTime, frames = 0, fps = 0, summaryText = "";
+  const entry = document.getElementById("cloud-entry");
+  const enter = document.getElementById("cloud-enter");
+  const failure = document.getElementById("cloud-error");
+  const reason = document.getElementById("cloud-error-message");
+
+  const hud = new HudController({
+    onSelectRoute: (routeId, aiCrewEnabled) => { sound.unlock(); act({ type: "start_route", routeId, aiCrewEnabled }); },
+    onContinueDebrief: () => act({ type: "continue_debrief" }),
+    onMuteToggle: (muted) => sound.setMuted(muted),
+  });
+  hud.setMode(cloud ? "cloud-training" : "local", { roomCode: cabinCfg?.code });
+  const currentHint = () => transport.getInteractionHint(input);
+  const interact = () => {
+    const hint = currentHint();
+    if (hint && hint.type !== "hint") act(hint);
+    else if (cloud) hud.showToast("靠近并面向物品，再按 E；递交时请面向空手队友");
+  };
+  const input = new InputController(canvas, {
+    onUserGesture: () => sound.unlock(),
+    onInteract: interact,
+    onPrimaryUse: () => {
+      const self = latestSnapshot?.players.find((p) => p.id === selfId);
+      const held = latestSnapshot?.items.find((it) => it.id === self?.held);
+      if (!cloud && ["cork_blaster", "megaphone"].includes(held?.kind)) act({ type: "use_tool" });
+      else interact();
+    },
+    onGive: () => {
+      const hint = currentHint();
+      if (hint?.type === "give") act(hint);
+      else hud.showToast("靠近并面向一名空手队友，再按 G");
+    },
+    onDrop: () => act({ type: "drop" }),
+    onSlap: () => { if (!cloud) { scene?.triggerSlapAnim(); act({ type: "slap" }); } },
+    onThrow: (charge) => { if (!cloud) act({ type: "throw", charge }); },
+    onAutopilot: () => { if (!cloud) act({ type: "toggle_autopilot" }); },
+    onGear: () => { if (!cloud) act({ type: "toggle_gear" }); },
+    onFlapsOrHatch: () => {
+      if (cloud) return;
+      const self = latestSnapshot?.players.find((p) => p.id === selfId);
+      act({ type: self?.piloting ? "toggle_flaps" : "close_roof_hatch" });
+    },
+    onBroadcast: () => { if (!cloud) act({ type: "pa_announce" }); },
+    onToggleHelp: () => hud.toggleHelp(),
+  });
+
+  input.setMode(cloud ? "cloud-training" : "local");
+
+  const syncEnabled = () => input.setEnabled(connected && entered && latestSnapshot && !["briefing", "debrief"].includes(latestSnapshot.phase));
+  function sendInput() {
+    if (cloud && !transport.canSendInput()) return;
+    const self = latestSnapshot?.players.find((p) => p.id === selfId);
+    const packet = input.sampleInput(Boolean(self?.piloting));
+    if (!input.enabled || document.hidden) { packet.forward = 0; packet.strafe = 0; }
+    const sent = transport.sendInput(packet);
+    if (cloud && !sent) input.seq--;
+  }
+  function act(packet) {
+    if (!connected || !entered) return;
+    if (cloud) sendInput(); // Rotation reaches the server before the action on this socket.
+    const sent = transport.sendAction(packet);
+    if (cloud && !sent) hud.showToast("暂时无法操作，请等待同步或重新连接");
+    if (!cloud) scene?.triggerUseAnim();
+  }
+
+  transport.onStatus((status) => {
+    connected = Boolean(status.connected);
+    hud.setNetStatus(status);
+    syncEnabled();
+    if (cloud && !connected) {
+      if (enter) enter.disabled = true;
+      if (entered && reason) {
+        reason.textContent = status.label;
+        failure?.classList.remove("hidden");
+        document.getElementById("cloud-retry")?.classList.toggle("hidden", Boolean(status.terminal));
+      }
+    }
+  });
+  transport.onResult((result) => {
+    hud.showActionResult(result);
+    if (cloud && result.ok) { scene?.triggerUseAnim(); sound.play("pickup"); }
+  });
+  transport.onState((snapshot) => {
+    latestSnapshot = snapshot;
+    syncEnabled();
+    for (const event of snapshot.events || []) {
+      scene?.handleEvents([event]);
+      if (event.sound) sound.play(event.sound);
+      if (event.toast) hud.showToast(event.toast);
+    }
+  });
+
+  document.getElementById("cloud-retry")?.addEventListener("click", () => location.reload());
+  enter?.addEventListener("click", () => {
+    if (!connected || !scene) return;
+    entered = true;
+    entry.classList.add("hidden");
+    sound.unlock();
+    syncEnabled();
+    // Pointer lock is optional: the input controller also supports click-drag look.
+    canvas.focus();
+    canvas.requestPointerLock?.()?.catch?.(() => {});
+  });
+  window.addEventListener("pagehide", () => { running = false; transport.disconnect(); }, { once: true });
+  window.addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
+
+  let info;
+  try { info = await transport.connect(); }
+  catch (error) {
+    if (reason) reason.textContent = error.message;
+    entry?.classList.add("hidden");
+    failure?.classList.remove("hidden");
+    throw error;
+  }
+  selfId = info.selfId;
+  const self = latestSnapshot?.players.find((p) => p.id === selfId);
+  if (cloud) {
+    applyServerLayout(config, info.layout);
+    input.seq = self?.ack ?? 0;
+    input.yaw = self?.yaw ?? 0;
+    input.pitch = self?.pitch ?? -0.05;
+  }
+  try { scene = new CabinScene(canvas, config); }
+  catch (error) { transport.disconnect(); throw error; }
+  if (enter) { enter.disabled = false; enter.textContent = "进入 3D 机舱"; }
+  syncEnabled();
+
+  function frame(now) {
+    if (!running) return;
+    frames++;
+    if (now - fpsAt >= 1000) { fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; }
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    if (latestSnapshot) {
+      inputAcc += dt;
+      if (inputAcc >= 0.05) { inputAcc %= 0.05; sendInput(); }
+      const snapshot = cloud ? transport.getRenderState(dt, input) : latestSnapshot;
+      const self = snapshot.players.find((p) => p.id === selfId);
+      sound.updateAmbience({ throttle: snapshot.flight.throttle, turbulence: snapshot.flight.turbulence,
+        onRoof: self?.zone === "roof", doorOpen: snapshot.flight.doorOpen, airborne: ["cruise", "approach"].includes(snapshot.phase) });
+      const charge = cloud ? 0 : input.getThrowCharge();
+      const hint = currentHint();
+      hud.update(snapshot, selfId, hint, charge);
+      const count = snapshot.players.filter((p) => p.connected).length;
+      const summary = document.getElementById("cloud-summary");
+      const nextSummary = `${count} / 6 人在线 · ${snapshot.transfers} 次成功递交 · ${fps || "—"} FPS`;
+      if (summary && nextSummary !== summaryText) { summary.textContent = nextSummary; summaryText = nextSummary; }
+      scene.render(snapshot, selfId, charge, dt, hint?.type === "grab" ? hint.item : null);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+bootstrap().catch((error) => {
+  console.error("机舱启动失败:", error.message);
+  const status = document.getElementById("net-status");
+  if (status) status.textContent = `启动失败：${error.message}`;
+  const message = document.getElementById("cloud-error-message");
+  if (message) message.textContent = error.message;
+  document.getElementById("cloud-entry")?.classList.add("hidden");
+  document.getElementById("cloud-error")?.classList.remove("hidden");
+});

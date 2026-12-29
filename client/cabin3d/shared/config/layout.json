@@ -1,0 +1,54 @@
+{
+  "step": 0.05,
+  "width": 3.8,
+  "length": 15.0,
+  "height": 2.65,
+  "radius": 0.23,
+  "speed": 2.55,
+  "roofSpeed": 2.05,
+  "crouchSpeed": 1.25,
+  "reach": 2.1,
+  "giveReach": 1.95,
+  "slapReach": 2.05,
+  "seatRows": [-3.7, -1.8, 0.1, 2.0],
+  "seatCols": [-1.48, -0.91, 0.91, 1.48],
+  "seatCollider": { "width": 0.55, "depth": 0.86 },
+  "counters": [
+    { "id": "counter_left", "x": -1.32, "z": 4.7, "width": 0.86, "depth": 1.85, "height": 0.92 },
+    { "id": "counter_right", "x": 1.32, "z": 4.7, "width": 0.86, "depth": 1.85, "height": 0.92 }
+  ],
+  "bulkheadWalls": [
+    { "id": "bulkhead_left", "x": -1.21, "z": -5.35, "width": 1.38, "depth": 0.24 },
+    { "id": "bulkhead_right", "x": 1.21, "z": -5.35, "width": 1.38, "depth": 0.24 }
+  ],
+  "cockpitConsole": { "id": "cockpit_console", "x": 0.0, "z": -6.95, "width": 3.4, "depth": 0.65 },
+  "spawns": [
+    [-0.32, 5.85],
+    [0.32, 5.85],
+    [-0.32, 6.45],
+    [0.32, 6.45],
+    [-0.32, 5.15],
+    [0.32, 5.15]
+  ],
+  "roofBounds": {
+    "fuselage": { "minX": -1.35, "maxX": 1.35, "minZ": -5.6, "maxZ": 6.8 },
+    "wings": { "minX": -5.5, "maxX": 5.5, "minZ": -2.15, "maxZ": 0.75 },
+    "y": 2.74
+  },
+  "stations": {
+    "pilotSeat": { "id": "pilot_seat", "name": "驾驶位", "x": -0.42, "y": 0.95, "z": -6.15, "reach": 1.95 },
+    "cabinDoor": { "id": "cabin_door", "name": "登机舱门", "x": -1.72, "y": 1.15, "z": 6.1, "reach": 2.05 },
+    "roofHatch": { "id": "roof_hatch", "name": "机顶检修梯", "x": 0.0, "y": 1.65, "z": 6.65, "reach": 2.15 },
+    "microwave": { "id": "microwave", "name": "配餐微波炉", "x": 1.28, "y": 1.22, "z": 5.32, "reach": 1.95 },
+    "fuseBox": { "id": "fuse_box", "name": "机尾配电箱", "x": -1.68, "y": 1.32, "z": 6.72, "reach": 2.05 },
+    "register": { "id": "register", "name": "票务收银台", "x": 1.26, "y": 1.0, "z": 3.92, "reach": 1.9 }
+  },
+  "crewPalette": [
+    { "name": "机长蓝", "coat": "#2563eb", "accent": "#facc15", "hat": "captain" },
+    { "name": "乘务红", "coat": "#e11d48", "accent": "#fde047", "hat": "beret" },
+    { "name": "空管绿", "coat": "#059669", "accent": "#fef08a", "hat": "headset" },
+    { "name": "机务橙", "coat": "#ea580c", "accent": "#ffffff", "hat": "cap" },
+    { "name": "紫罗兰", "coat": "#7c3aed", "accent": "#f9a8d4", "hat": "beret" },
+    { "name": "海湾青", "coat": "#0891b2", "accent": "#bef264", "hat": "cap" }
+  ]
+}

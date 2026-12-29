@@ -341,6 +341,16 @@ async function connect() {
         $('enter').disabled = false; $('enter').textContent = '进入 3D 机舱 ↗';
         if (entered) toast('已重新连接，欢迎归队');
       } else if (packet.type === 'state') applyState(packet);
+      else if (packet.type === 'session_end') {
+        intentional = true; connected = false; keys.clear(); pending = [];
+        clearTimeout(reconnectTimer); reconnectTimer = null;
+        $('live-dot').classList.remove('connected'); $('network').textContent = '本次连接已结束';
+        document.exitPointerLock?.();
+        if (packet.reason === 'replaced') fatal('这个账号已在另一个页面进入机舱。每个账号同时只保留一个连接。', false);
+        else if (packet.reason === 'access_denied') fatal('登录或房间权限已失效，请返回机组室。', false);
+        else fatal('服务暂时不可用，请稍后重新连接。');
+        thisSocket.close();
+      }
       else if (packet.type === 'result') toast(packet.message);
       else if (packet.type === 'pong') $('latency').textContent = `${Math.max(0, Date.now() - packet.time)} ms`;
     });

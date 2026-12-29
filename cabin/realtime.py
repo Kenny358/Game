@@ -49,6 +49,8 @@ class CabinConsumer(AsyncWebsocketConsumer):
         self.runtime = None
         self.writer = self.monitor = self.deadline = None
         self.outbox, self.latest, self.wakeup = deque(), None, asyncio.Event()
+        self.ending, self.terminal = False, None
+        self.terminal_sent = asyncio.Event()
         self.room_id = str(self.scope["url_route"]["kwargs"]["room_id"])
         self.user = self.scope["user"]
         self.session_key = self.scope["session"].session_key
@@ -71,15 +73,33 @@ class CabinConsumer(AsyncWebsocketConsumer):
             await self.close(code=4408)
 
     def queue_state(self, snapshot):
+        if self.ending:
+            return
         self.latest = snapshot
         self.wakeup.set()
 
     def queue_event(self, message):
+        if self.ending and message is not self.terminal:
+            return
         if len(self.outbox) >= 8:
             asyncio.create_task(self.close(code=4429))
             return
         self.outbox.append(message)
         self.wakeup.set()
+
+    async def end_session(self, reason, code):
+        if getattr(self, "ending", False):
+            return
+        self.ending = True
+        if getattr(self, "writer", None):
+            self.latest = None
+            self.outbox.clear()
+            self.terminal = {"type": "session_end", "reason": reason}
+            self.queue_event(self.terminal)
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(self.terminal_sent.wait(), timeout=2)
+        with contextlib.suppress(RuntimeError):
+            await self.close(code=code)
 
     async def write_loop(self):
         try:
@@ -87,7 +107,11 @@ class CabinConsumer(AsyncWebsocketConsumer):
                 await self.wakeup.wait()
                 self.wakeup.clear()
                 while self.outbox:
-                    await asyncio.wait_for(self.send(text_data=json.dumps(self.outbox.popleft(), ensure_ascii=False, allow_nan=False)), timeout=2)
+                    message = self.outbox.popleft()
+                    await asyncio.wait_for(self.send(text_data=json.dumps(message, ensure_ascii=False, allow_nan=False)), timeout=2)
+                    if message is self.terminal:
+                        self.terminal_sent.set()
+                        return
                 if self.latest:
                     snapshot, self.latest = self.latest, None
                     await asyncio.wait_for(self.send(text_data=json.dumps(snapshot, ensure_ascii=False, allow_nan=False)), timeout=2)
@@ -98,6 +122,8 @@ class CabinConsumer(AsyncWebsocketConsumer):
             pass
 
     async def receive(self, text_data=None, bytes_data=None):
+        if self.ending:
+            return
         if bytes_data is not None or text_data is None or len(text_data.encode()) > 2048:
             await self.close(code=4400)
             return
@@ -122,7 +148,7 @@ class CabinConsumer(AsyncWebsocketConsumer):
                     or type(packet["protocol"]) is not int or packet["protocol"] != PROTOCOL
                     or not await consume_ticket(packet["ticket"], self.session_key, self.room_id, self.user.pk)
                     or not await validate_access(self.session_key, self.room_id, self.user.pk)):
-                await self.close(code=4403)
+                await self.end_session("access_denied", 4403)
                 return
             if self.room_id not in runtimes:
                 if len(runtimes) >= 32:
@@ -140,7 +166,7 @@ class CabinConsumer(AsyncWebsocketConsumer):
             self.runtime = runtime
             runtime.last_used = now
             if old and old is not self:
-                await old.close(code=4409)
+                await old.end_session("replaced", 4409)
             if self.deadline:
                 self.deadline.cancel()
             self.queue_event({"type": "welcome", "protocol": PROTOCOL, "self": self.user.pk,
@@ -148,10 +174,10 @@ class CabinConsumer(AsyncWebsocketConsumer):
             self.monitor = asyncio.create_task(self.access_monitor())
             return
         if self.runtime.peers.get(self.user.pk) is not self:
-            await self.close(code=4409)
+            await self.end_session("replaced", 4409)
             return
         if self.user.pk not in self.runtime.world.players:
-            await self.close(code=4403)
+            await self.end_session("access_denied", 4403)
             return
         if packet.get("type") == "input":
             if not self.runtime.world.input(self.user.pk, packet, now):
@@ -182,7 +208,7 @@ class CabinConsumer(AsyncWebsocketConsumer):
                 if time.monotonic() - self.last_message > 15 or not await validate_access(self.session_key, self.room_id, self.user.pk):
                     if self.runtime and self.runtime.peers.get(self.user.pk) is self:
                         self.runtime.world.detach(self.user.pk, immediate=True)
-                    await self.close(code=4403)
+                    await self.end_session("access_denied", 4403)
                     return
                 count += 1
                 if count % 10 == 0:
@@ -196,7 +222,7 @@ class CabinConsumer(AsyncWebsocketConsumer):
             if self.runtime and self.runtime.peers.get(self.user.pk) is self:
                 self.runtime.world.detach(self.user.pk, immediate=True)
             with contextlib.suppress(RuntimeError):
-                await self.close(code=1011)
+                await self.end_session("unavailable", 1011)
 
     async def disconnect(self, close_code):
         for task in (self.writer, self.monitor, self.deadline):

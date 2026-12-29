@@ -66,13 +66,20 @@ class Pilot:
         packet = json.loads(await asyncio.wait_for(self.ws.recv(), 4))
         assert packet["type"] == "welcome", packet
         self.id, self.state, self.seq = packet["self"], packet["state"], 0
-        self.listener = asyncio.create_task(self.listen())
+        self.endings = asyncio.Queue()
+        self.listener = asyncio.create_task(self.listen(self.ws, self.endings))
 
-    async def listen(self):
+    async def listen(self, connection, endings):
         from websockets.exceptions import ConnectionClosed
         try:
-            async for text in self.ws:
+            async for text in connection:
                 packet = json.loads(text)
+                if packet["type"] == "session_end":
+                    endings.put_nowait(packet)
+                    await connection.close()
+                    return
+                if connection is not self.ws:
+                    continue
                 if packet["type"] == "state":
                     self.state, self.snapshots = packet, self.snapshots + 1
                 elif packet["type"] == "result":
@@ -144,7 +151,7 @@ async def exercise(browsers, room, base):
             await asyncio.gather(*(p.input(forward=1) for p in pilots))
             await asyncio.sleep(0.05)
         await asyncio.gather(*(p.input() for p in pilots))
-        await asyncio.sleep(0.2)
+        await wait_until(lambda: all(p.player()["ack"] >= p.seq and not p.player()["moving"] for p in pilots))
         for p in pilots:
             distance = math.hypot(p.player()["x"] - start[p.id]["x"], p.player()["z"] - start[p.id]["z"])
             assert 2.5 <= distance <= 4.8, (p.id, distance)
@@ -161,10 +168,11 @@ async def exercise(browsers, room, base):
 
         before_replacement = recipient.ws
         before_listener = recipient.listener
+        before_endings = recipient.endings
         await recipient.connect()
+        assert (await asyncio.wait_for(before_endings.get(), 3))["reason"] == "replaced"
         await asyncio.wait_for(before_replacement.wait_closed(), 3)
         await before_listener
-        assert before_replacement.close_code == 4409, before_replacement.close_code
         assert recipient.player()["held"] == "meal"
         assert sum(p["id"] == recipient.id for p in recipient.state["players"]) == 1
         checks.append("a second tab replaces the old socket without duplicating the player")
@@ -182,11 +190,9 @@ async def exercise(browsers, room, base):
         url = base.replace("http", "ws", 1) + f"/ws/cabin/{room}/"
         replay = await connect(url, origin=base, additional_headers={"Cookie": recipient.browser.cookie()})
         await replay.send(json.dumps({"type": "hello", "protocol": 1, "ticket": recipient.token}))
-        try:
-            await replay.recv()
-            raise AssertionError("Replayed ticket accepted")
-        except ConnectionClosed as error:
-            assert error.rcvd.code == 4403, error
+        denied = json.loads(await asyncio.wait_for(replay.recv(), 3))
+        assert denied == {"type": "session_end", "reason": "access_denied"}, denied
+        await replay.close()
         checks.append("single-use admission ticket cannot be replayed")
         for origin, cookie in [("http://evil.invalid", recipient.browser.cookie()), (base, "")]:
             try:
@@ -206,9 +212,9 @@ async def exercise(browsers, room, base):
 
         revoked = pilots[5]
         await asyncio.to_thread(revoked.browser.post, "/logout/")
+        assert (await asyncio.wait_for(revoked.endings.get(), 3))["reason"] == "access_denied"
         await asyncio.wait_for(revoked.ws.wait_closed(), 3)
-        assert revoked.ws.close_code == 4403, revoked.ws.close_code
-        checks.append("logout revokes the live socket within three seconds")
+        checks.append("logout revokes authorized play and notifies the live socket")
         return {"checks": checks, "clients": 6, "snapshots_received": sum(p.snapshots for p in pilots),
                 "local_rtt_p50_ms": round(rtts[len(rtts)//2], 2),
                 "local_rtt_p95_ms": round(rtts[int(len(rtts)*.95)], 2)}

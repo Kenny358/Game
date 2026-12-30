@@ -586,3 +586,31 @@ body[data-hud-mode="cloud-flight"] .cloud-flight-hide {
 .flight-only{display:none}
 body[data-hud-mode="cloud-flight"] .flight-only{display:flex}
 body[data-hud-mode="cloud-flight"] #debrief-overlay .panel{max-width:600px;text-align:center}
+
+/* V2 readouts retain stable columns as digits and signs change. */
+body[data-hud-mode="cloud-flight"] #telemetry-pill {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  flex: 1 1 100%;
+  width: 100%;
+  gap: 8px;
+}
+body[data-hud-mode="cloud-flight"] #telemetry-pill .metric { min-width: 0; }
+body[data-hud-mode="cloud-flight"] #telemetry-pill strong { white-space: nowrap; }
+body[data-hud-mode="cloud-flight"] .warning-banner {
+  left: auto;
+  right: 18px;
+  max-width: calc(100vw - 300px);
+  transform: none;
+  animation: none;
+  border-radius: 12px;
+}
+body[data-hud-mode="cloud-flight"] .side-panel {
+  max-height: max(60px, calc(100vh - var(--hud-top-offset) - var(--hud-bottom-offset) - 56px));
+}
+@media(max-width:640px) {
+  body[data-hud-mode="cloud-flight"] #telemetry-pill { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 4px; }
+  body[data-hud-mode="cloud-flight"] #telemetry-pill strong { font-size: 12px; }
+  body[data-hud-mode="cloud-flight"] #telemetry-pill .metric span { font-size: 9px; }
+  body[data-hud-mode="cloud-flight"] .warning-banner { right:10px; max-width:calc(100vw - 250px); padding:8px 10px; }
+}

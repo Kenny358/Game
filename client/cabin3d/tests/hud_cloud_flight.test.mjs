@@ -60,7 +60,7 @@ function createMockHudDom() {
 
   const ids = [
     "quota-text", "net-status", "m-speed", "m-alt", "m-dist", "m-hull", "m-fuel",
-    "m-ap", "m-gear", "tr-room", "tr-online", "tr-rtt", "tr-transfers",
+    "m-ap", "m-gear", "m-throttle", "m-vs", "m-lat", "tr-room", "tr-online", "tr-rtt", "tr-transfers",
     "side-panel-title", "task-list", "warning-banner", "interaction-prompt", "toast",
     "held-item", "throw-bar", "throw-fill", "briefing-overlay", "briefing-sub",
     "route-grid", "ai-toggle", "debrief-overlay", "receipt-box", "continue-btn",
@@ -203,4 +203,14 @@ test("frozen server fixtures show driving only, translated pause and no meal sco
   assert.match(text(byId.get("receipt-box")),/安全停稳/);
   const failure=read("failed-debrief");failure.flight.report.outcome="missed_approach";hud.update(failure,failure.hostId,null,0);
   assert.match(text(byId.get("receipt-box")),/复飞次数/);hud.dispose();
+});
+
+
+test("V2 HUD binds server readouts and preserves their signs across phase updates", () => {
+  const {byId}=createMockHudDom();const hud=new HudController();hud.setMode("cloud-flight");hud.setNetStatus({connected:true});
+  const s=JSON.parse(fs.readFileSync(new URL("../../tests/fixtures/flight-v2/approach.json",import.meta.url)));
+  Object.assign(s.flight,{throttle:.615,verticalSpeedMps:-7.2,lateralOffsetM:26});
+  hud.update(s,s.hostId,null,0);assert.equal(byId.get("m-throttle").textContent,"62%");assert.equal(byId.get("m-vs").textContent,"-7.2 m/s");assert.equal(byId.get("m-vs").className,"danger");assert.equal(byId.get("m-lat").textContent,"右 26.0 m");assert.equal(byId.get("m-lat").className,"danger");
+  s.phase="boarding";Object.assign(s.flight,{throttle:0,verticalSpeedMps:0,lateralOffsetM:0});hud.update(s,s.hostId,null,0);
+  assert.equal(byId.get("m-throttle").textContent,"0%");assert.equal(byId.get("m-vs").textContent,"0.0 m/s");assert.equal(byId.get("m-vs").className,"");assert.equal(byId.get("m-lat").textContent,"中线 0.0 m");hud.dispose();
 });

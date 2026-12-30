@@ -18,7 +18,17 @@ SocketTransport.prototype.connect=function(...a){transport=this;this.onResult(r=
 const render=CabinScene.prototype.render;
 CabinScene.prototype.render=function(...a){scene=this;render.apply(this,a);if(capture){capture=false;fetch('/__probe__/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({run,self:cfg.self,png:this.renderer.domElement.toDataURL('image/png')})}).then(()=>p.image=true).catch(fail)}};
 const update=HudController.prototype.update;
-HudController.prototype.update=function(...a){hud=this;return update.apply(this,a)};
+HudController.prototype.update=function(...a){
+ hud=this;const returned=update.apply(this,a);
+ if(this.mode==='cloud-flight'){
+  const f=a[0].flight,actual=['m-throttle','m-vs','m-lat'].map(id=>document.getElementById(id).textContent);
+  const vs=Math.round(f.verticalSpeedMps*10)/10||0,offset=Math.round(f.lateralOffsetM*10)/10||0;
+  const expected=[`${Math.round(f.throttle*100)}%`,`${vs>0?'+':''}${vs.toFixed(1)} m/s`,offset===0?'中线 0.0 m':`${offset>0?'右':'左'} ${Math.abs(offset).toFixed(1)} m`];
+  if(actual.some((x,i)=>x!==expected[i]))throw Error('HUD readouts differ from authoritative state');
+  const reads=p.hud.readouts||={checked:0,minVs:Infinity,maxVs:-Infinity,phases:[]};reads.checked++;reads.minVs=Math.min(reads.minVs,f.verticalSpeedMps);reads.maxVs=Math.max(reads.maxVs,f.verticalSpeedMps);if(!reads.phases.includes(a[0].phase))reads.phases.push(a[0].phase);
+ }
+ return returned;
+};
 const state=()=>transport?.lastSnapshot,me=()=>state()?.players.find(x=>x.id===cfg.self);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function save(){await fetch('/__probe__/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})}

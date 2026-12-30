@@ -12,6 +12,8 @@
  * All DOM accesses are null-safe so simplified Django templates never throw on omitted elements.
  */
 
+import { computeFlightReadouts } from "./FlightReadouts.js";
+
 const QUALITY_STORAGE_KEY = "cabin_quality_mode";
 
 function readSavedQuality() {
@@ -39,6 +41,9 @@ export class HudController {
       crosshair: document.querySelector?.(".crosshair") ?? null,
       quotaText: document.getElementById("quota-text"),
       netStatus: document.getElementById("net-status"),
+      throttle: document.getElementById("m-throttle"),
+      vs: document.getElementById("m-vs"),
+      lat: document.getElementById("m-lat"),
       speed: document.getElementById("m-speed"),
       alt: document.getElementById("m-alt"),
       dist: document.getElementById("m-dist"),
@@ -351,6 +356,13 @@ export class HudController {
       const pausedPart = f.paused ? " · ⏸ 暂停" : "";
       this.el.quotaText.textContent = `${roomPart} · ${onlinePlayers.length} 人在线${lat}${pausedPart}`;
     }
+    const read = computeFlightReadouts(snapshot);
+    for (const [element, value] of [[this.el.throttle, read.throttle], [this.el.vs, read.verticalSpeed], [this.el.lat, read.lateral]]) {
+      if (element) {
+        if (element.textContent !== value.text) element.textContent = value.text;
+        if (element.className !== value.tone) element.className = value.tone;
+      }
+    }
     if (this.el.speed) this.el.speed.textContent = `${Math.round(f.speedKmh || 0)} km/h`;
     if (this.el.alt) this.el.alt.textContent = `${Math.round(f.altitudeM || 0)} m`;
     if (this.el.dist) {
@@ -408,7 +420,7 @@ export class HudController {
         const remM = Math.max(0, Math.round((f.runwayLengthM || 920) - (f.runwayPosM || 0)));
         warnings.push(`🛑 跑道刹车！按住 [Ctrl / Space] | ${inGreen ? "✅ 绿区内" : "冲向绿区"} | 距尽头 ${remM}m`);
       } else if (snapshot.phase === "approach") {
-        warnings.push(`🛬 进近降落 | 起落架:${f.gearDown ? "✅已放" : "❌快放下!"} | 高度 ${Math.round(f.altitudeM || 0)}m | 横偏 ${Math.round(f.lateralOffsetM || 0)}m | W 压低 / S 拉起`);
+        warnings.push(`🛬 进近降落 | 起落架:${f.gearDown ? "✅已放" : "❌快放下!"} | 高度 ${Math.round(f.altitudeM || 0)}m | 横偏 ${read.lateral.text} | W 压低 / S 拉起`);
       }
       if (this.isOnline && f.warning) {
         const warning = { CLOSE_DOOR: "先关闭后登机门", STALL: "失速：增加油门并控制姿态", RETURN_TO_COCKPIT: "距跑道 6km，请回驾驶席准备接管", GO_AROUND: "已复飞，请重新对正进近", close_door: "先关闭后登机门", rotate: "速度足够，按 S 抬头起飞", return_to_cockpit: "距跑道 6km，请回驾驶席准备接管", take_over: "手动接管进近", gear: "按 L 放下起落架" };

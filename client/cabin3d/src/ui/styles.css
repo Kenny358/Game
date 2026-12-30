@@ -583,6 +583,26 @@ body[data-hud-mode="cloud-flight"] .cloud-flight-hide {
 
 .hidden { display: none !important; }
 
+/* Route card participates in header flow; existing ResizeObserver places every
+   panel below its measured height at both desktop and narrow widths. */
+.route-progress-hud{flex:1 1 100%;min-width:0;pointer-events:none;font-variant-numeric:tabular-nums}
+.route-progress-card{max-width:860px;margin:0 auto;background:var(--bg-glass);border:1px solid var(--border);border-radius:12px;padding:7px 12px}
+.route-progress-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;font-size:11px}
+.route-progress-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cbd5e1}
+.route-progress-eta{white-space:nowrap;color:#86efac;font-weight:700}
+.route-progress-eta.paused{color:var(--gold)}
+.route-track-row{display:flex;align-items:center;gap:7px;margin-top:5px}
+.route-pin{font-size:10px;color:#94a3b8}
+.route-track{position:relative;height:4px;flex:1;min-width:20px;border-radius:4px;background:#334155}
+.route-track-fill{height:100%;background:#38bdf8;border-radius:4px}
+.route-plane-marker{position:absolute;top:50%;transform:translate(-50%,-50%);font-size:13px;color:#f8fafc}
+.route-ap-pill{font-size:10px;white-space:nowrap;color:#94a3b8;margin-left:4px}
+.route-ap-pill.active{color:#86efac}.route-progress-hud.offline{opacity:.55}.route-progress-eta.offline{color:#cbd5e1}
+@media(max-width:640px){
+ .route-progress-card{padding:6px 8px}.route-progress-header{gap:6px;font-size:10px}.route-ap-pill{font-size:9px}
+ body[data-hud-mode="cloud-flight"] #interaction-prompt{top:calc(50% + 52px)}
+}
+
 .flight-only{display:none}
 body[data-hud-mode="cloud-flight"] .flight-only{display:flex}
 body[data-hud-mode="cloud-flight"] #debrief-overlay .panel{max-width:600px;text-align:center}

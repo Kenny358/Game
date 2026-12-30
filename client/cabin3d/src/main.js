@@ -133,6 +133,7 @@ async function bootstrap() {
     if (cloudFlight) {
       hud.update(snapshot, selfId, currentHint(), 0);
       hud.updateMinimap(snapshot, selfId); // Raw authority; no render prediction on the minimap.
+      hud.updateRouteProgress(snapshot); // ETA uses raw authoritative route state, never render prediction.
     }
     for (const event of snapshot.events || []) {
       scene?.handleEvents([event]);

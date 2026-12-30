@@ -14,6 +14,7 @@
 
 import { AircraftMinimap } from "./AircraftMinimap.js";
 import { computeFlightReadouts } from "./FlightReadouts.js";
+import { RouteProgressBar } from "./RouteProgressBar.js";
 
 const QUALITY_STORAGE_KEY = "cabin_quality_mode";
 
@@ -83,6 +84,7 @@ export class HudController {
     };
 
     this.minimap = new AircraftMinimap(document.getElementById("aircraft-minimap"));
+    this.routeProgress = new RouteProgressBar(document.getElementById("route-progress-hud"));
     this.mode = "local";
     this.roomCode = "";
     this.isHost = false;
@@ -153,8 +155,13 @@ export class HudController {
     if (this.mode === "cloud-flight") this.minimap.update(snapshot, selfId);
   }
 
+  updateRouteProgress(snapshot) {
+    if (this.mode === "cloud-flight") this.routeProgress.update(snapshot);
+  }
+
   dispose() {
     this.minimap.dispose();
+    this.routeProgress.dispose();
     if (this.toastTimer) {
       clearTimeout(this.toastTimer);
       this.toastTimer = null;
@@ -192,6 +199,7 @@ export class HudController {
     const isCloud = isTraining || isCloudFlight;
     if (meta.layout) this.minimap.setLayout(meta.layout);
     this.minimap.setVisible(isCloudFlight);
+    this.routeProgress.setVisible(isCloudFlight);
 
     if (this.el.briefingOverlay && isCloud) this.el.briefingOverlay.classList.add("hidden");
     if (this.el.debriefOverlay && isTraining) this.el.debriefOverlay.classList.add("hidden");
@@ -256,6 +264,7 @@ export class HudController {
     if (!status) return;
     this.isOnline = Boolean(status.connected);
     this.minimap.setConnection(this.isOnline);
+    this.routeProgress.setConnection(this.isOnline);
     this.netStatusLabel = status.label || "";
     this.lastLatencyMs = typeof status.latencyMs === "number" ? status.latencyMs : null;
 

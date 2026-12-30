@@ -39,7 +39,7 @@ async function bootstrap() {
     onContinueDebrief: () => act({ type: "continue_debrief" }),
     onMuteToggle: (muted) => sound.setMuted(muted),
   });
-  hud.setMode(mode, { roomCode: cabinCfg?.code, isHost: cabinCfg?.hostId === selfId });
+  hud.setMode(mode, { roomCode: cabinCfg?.code, isHost: cabinCfg?.hostId === selfId, layout: cabinCfg?.layout });
   const currentHint = () => cloudFlight
     ? (transport.canSendInput() ? flightInteraction(transport.getRenderState(0, input), selfId, transport.layout, scene) : null)
     : transport.getInteractionHint(input);
@@ -130,7 +130,10 @@ async function bootstrap() {
     latestSnapshot = snapshot;
     syncEnabled();
     // Authoritative phase/host/offline UI must update even when a background tab has no WebGL frames.
-    if (cloudFlight) hud.update(snapshot, selfId, currentHint(), 0);
+    if (cloudFlight) {
+      hud.update(snapshot, selfId, currentHint(), 0);
+      hud.updateMinimap(snapshot, selfId); // Raw authority; no render prediction on the minimap.
+    }
     for (const event of snapshot.events || []) {
       scene?.handleEvents([event]);
       if (event.sound) sound.play(event.sound);

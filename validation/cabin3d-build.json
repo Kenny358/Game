@@ -1,21 +1,21 @@
 {
   "outputs": {
     "lobby/static/lobby/cabin3d.bundle.js": {
-      "bytes": 781021
+      "bytes": 785675
     },
     "lobby/static/lobby/cabin3d.bundle.css": {
-      "bytes": 9338
+      "bytes": 10905
     },
     "lobby/static/lobby/cabin3d.start.js": {
       "bytes": 2162
     }
   },
-  "inputs": 37,
+  "inputs": 38,
   "assets": {
     "app": {
-      "path": "lobby/cabin3d-app-78e2673d8b07.js",
-      "bytes": 781021,
-      "sha256": "78e2673d8b079bb370bbb53fb2edd193fdf9c7ffc0f1422cf524aba27ec88217"
+      "path": "lobby/cabin3d-app-8a71ee418239.js",
+      "bytes": 785675,
+      "sha256": "8a71ee418239b2f6ae209e0b7b7f6aefa59602e752bec173f01cc82cd68e33b8"
     },
     "start": {
       "path": "lobby/cabin3d-start-5cd52443d84e.js",
@@ -23,9 +23,9 @@
       "sha256": "5cd52443d84e62a39eff432c6c724c34fdab474d4ae386ac1defaee774d54dac"
     },
     "style": {
-      "path": "lobby/cabin3d-style-909bf2651242.css",
-      "bytes": 9338,
-      "sha256": "909bf2651242175922952e53d34e1763e5b5f5ad960351e5dc025759fc69f31a"
+      "path": "lobby/cabin3d-style-36df6178175f.css",
+      "bytes": 10905,
+      "sha256": "36df6178175fa43a951adf5cdae81fca9942de353e2e3ea1133340ae66b43f26"
     },
     "shell": {
       "path": "lobby/cabin3d-shell-8c8e9e7457af.css",

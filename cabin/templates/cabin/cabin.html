@@ -8,9 +8,9 @@
   
   
 
-  <link rel="stylesheet" href="{% static 'lobby/cabin3d-style-909bf2651242.css' %}">
+  <link rel="stylesheet" href="{% static 'lobby/cabin3d-style-36df6178175f.css' %}">
   <link rel="stylesheet" href="{% static 'lobby/cabin3d-shell-8c8e9e7457af.css' %}">
-  <link id="cabin-app-module" rel="modulepreload" href="{% static 'lobby/cabin3d-app-78e2673d8b07.js' %}">
+  <link id="cabin-app-module" rel="modulepreload" href="{% static 'lobby/cabin3d-app-8a71ee418239.js' %}">
   <script id="cabin-launcher" type="module" src="{% static 'lobby/cabin3d-start-5cd52443d84e.js' %}"></script>
 </head>
 <body data-hud-mode="local">
@@ -57,6 +57,7 @@
 
     <aside class="side-panel">
       <h4 id="side-panel-title">📋 客舱实时突发清单</h4>
+      <section id="aircraft-minimap" class="aircraft-minimap hidden" aria-label="机组位置、机体耐久与自动驾驶"></section>
       <div id="task-list" class="task-list"></div>
     </aside>
 
@@ -154,6 +155,7 @@
         <p>先关后登机门，空手走到驾驶席，准星对准座位按 E。Shift 加油门，达到约 205–220 km/h 后按 S 拉起；W 压低，A/D 滚转。</p>
         <p>巡航爬到 180m 以上且距离跑道超过 4km，可按 P 开 AP。AP 目标高度 600m。巡航 AP 开启后可按 E 离座，与队友移动、拿取和递交；距跑道 6km 返回驾驶席，4km 前接管。</p>
         <p>进近按 L 放下起落架，适当 Ctrl 减油门并控制下降，对准跑道中心，落地后按住 Space 刹车，停在绿色区域。结算后由房主点「再来一趟」。餐饮与故障后续开放。</p>
+        <p>左侧小地图机头朝上：黄点是你，蓝点是队友；悬停或聚焦标记可查看名字。灰点为短暂离线的最后位置，连接中断时整图变淡；耐久和 AP 状态均来自服务器。小地图是位置示意，不表示故障部位。</p>
         <p>顶部油门显示服务器当前百分比；升降率正值为爬升、负值为下降（m/s）；跑道横偏显示飞机在中线左侧或右侧的米数。下降较快及超出跑道半宽时会变色，颜色只作参考，着陆以服务器结算为准。</p>
         <p>鼠标转向，也可按住左键拖动；Esc 松开鼠标。H 开关帮助。切换窗口会清空按键，驾驶输入超时会暂停；返回后恢复操作。</p>
       </div>

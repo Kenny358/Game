@@ -29,6 +29,29 @@ HudController.prototype.update=function(...a){
  }
  return returned;
 };
+const mapUpdate=HudController.prototype.updateMinimap;
+HudController.prototype.updateMinimap=function(snapshot,selfId){
+ const returned=mapUpdate.call(this,snapshot,selfId);
+ if(this.mode==='cloud-flight'){
+  const map=this.minimap,layout=map.layout,marks=[...map.markers.entries()];
+  if(marks.length!==snapshot.players.length)throw Error('map player count differs');
+  for(const player of snapshot.players){
+   const dot=map.markers.get(player.id)?.dot;
+   const cx=Math.round((80+Math.max(-1,Math.min(1,player.x/(layout.width/2)))*16)*100)/100;
+   const cy=Math.round((60+Math.max(-1,Math.min(1,player.z/(layout.length/2)))*46)*100)/100;
+   if(!dot||Number(dot.getAttribute('cx'))!==cx||Number(dot.getAttribute('cy'))!==cy)throw Error('map differs from raw authoritative position');
+  }
+  if(map.hullEl.textContent!==`${Math.round(snapshot.flight.hull)}%`||map.apEl.textContent!==(snapshot.flight.autopilot?'AP 开':'AP 关'))throw Error('map flight status differs');
+  const stats=p.hud.minimap||={checked:0,firstRun:snapshot.runId,positions:{},sawTeammateMoveDuringBoarding:false,apStates:[]};stats.checked++;
+  for(const player of snapshot.players){
+   const prev=stats.positions[player.id];
+   if(snapshot.runId===stats.firstRun&&snapshot.phase==='boarding'&&player.id!==selfId&&prev&&Math.hypot(prev.x-player.x,prev.z-player.z)>.02)stats.sawTeammateMoveDuringBoarding=true;
+   stats.positions[player.id]={x:player.x,z:player.z};
+  }
+  if(!stats.apStates.includes(snapshot.flight.autopilot))stats.apStates.push(snapshot.flight.autopilot);
+ }
+ return returned;
+};
 const state=()=>transport?.lastSnapshot,me=()=>state()?.players.find(x=>x.id===cfg.self);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function save(){await fetch('/__probe__/report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)})}

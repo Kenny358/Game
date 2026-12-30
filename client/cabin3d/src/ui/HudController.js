@@ -12,6 +12,7 @@
  * All DOM accesses are null-safe so simplified Django templates never throw on omitted elements.
  */
 
+import { AircraftMinimap } from "./AircraftMinimap.js";
 import { computeFlightReadouts } from "./FlightReadouts.js";
 
 const QUALITY_STORAGE_KEY = "cabin_quality_mode";
@@ -81,6 +82,7 @@ export class HudController {
       closeHelpBtn: document.getElementById("close-help-btn"),
     };
 
+    this.minimap = new AircraftMinimap(document.getElementById("aircraft-minimap"));
     this.mode = "local";
     this.roomCode = "";
     this.isHost = false;
@@ -147,7 +149,12 @@ export class HudController {
     }
   }
 
+  updateMinimap(snapshot, selfId) {
+    if (this.mode === "cloud-flight") this.minimap.update(snapshot, selfId);
+  }
+
   dispose() {
+    this.minimap.dispose();
     if (this.toastTimer) {
       clearTimeout(this.toastTimer);
       this.toastTimer = null;
@@ -183,6 +190,8 @@ export class HudController {
     const isTraining = this.mode === "cloud-training";
     const isCloudFlight = this.mode === "cloud-flight";
     const isCloud = isTraining || isCloudFlight;
+    if (meta.layout) this.minimap.setLayout(meta.layout);
+    this.minimap.setVisible(isCloudFlight);
 
     if (this.el.briefingOverlay && isCloud) this.el.briefingOverlay.classList.add("hidden");
     if (this.el.debriefOverlay && isTraining) this.el.debriefOverlay.classList.add("hidden");
@@ -246,6 +255,7 @@ export class HudController {
   setNetStatus(status) {
     if (!status) return;
     this.isOnline = Boolean(status.connected);
+    this.minimap.setConnection(this.isOnline);
     this.netStatusLabel = status.label || "";
     this.lastLatencyMs = typeof status.latencyMs === "number" ? status.latencyMs : null;
 

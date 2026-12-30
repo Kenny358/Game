@@ -635,7 +635,6 @@ export class CabinScene {
   render(snapshot, selfId, throwCharge, dt, focusedItemId = null) {
     this.timeSec += dt;
     const f = snapshot.flight;
-    updateCoopCabin(this, snapshot);
 
     this.sky.applyTheme(snapshot.route?.skyTheme || "sunny", this.hemiLight, this.sunLight);
     this.sky.update(snapshot, dt);
@@ -679,6 +678,8 @@ export class CabinScene {
     else if (snapshot.microwave.state === "ready") this.mwDoorMat.emissive.setHex(0x22c55e);
     else if (snapshot.microwave.state === "burned") this.mwDoorMat.emissive.setHex(0xef4444);
     else this.mwDoorMat.emissive.setHex(0x000000);
+
+    updateCoopCabin(this, snapshot, dt);
 
     // Live cockpit instruments!
     drawCockpitScreen(this.cockpitScreen, f);
@@ -786,11 +787,19 @@ export class CabinScene {
       if (it.owner !== null || (snapshot.protocol === 3 && it.location !== 'world')) continue;
       seenItems.add(it.id);
       let mesh = this.itemMeshes.get(it.id);
+      const itemKey = snapshot.protocol === 3 ? `${it.kind}:${it.heated ? 1 : 0}:${it.name || ""}` : null;
+      if (mesh && itemKey !== null && mesh.userData.coopItemKey !== itemKey) {
+        this.scene.remove(mesh);
+        disposeObject3D(mesh);
+        mesh = null;
+      }
       if (!mesh) {
         mesh = createItemMesh(it.kind, it.color);
+        if (itemKey !== null) mesh.userData.coopItemKey = itemKey;
         if (it.category === "tool" || it.category === "gag" || it.category === "service") {
-          const accent = it.category === "tool" ? "#facc15" : it.category === "gag" ? "#f472b6" : "#38bdf8";
-          const label = createItemLabelSprite(it.name, "rgba(15,23,42,0.88)", accent);
+          const meal = snapshot.protocol === 3 && /^meal_[12]$/.test(it.id);
+          const accent = meal ? (it.heated ? "#fb923c" : "#93c5fd") : it.category === "tool" ? "#facc15" : it.category === "gag" ? "#f472b6" : "#38bdf8";
+          const label = createItemLabelSprite(meal ? `${it.heated ? "🔥" : "🧊"} ${it.name}` : it.name, "rgba(15,23,42,0.88)", accent);
           label.position.set(0, 0.44, 0);
           mesh.add(label);
         }

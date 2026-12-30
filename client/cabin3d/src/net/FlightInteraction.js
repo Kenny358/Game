@@ -24,7 +24,15 @@ export function flightGiveHint(snapshot, selfId) {
   if (!self?.held || self.piloting || snapshot.phase === "debrief") return null;
   const other = snapshot.players.filter(p => p.id !== selfId && p.connected && !p.held && !p.piloting && facing(self, p, 1.7))
     .sort((a,b) => Math.hypot(a.x-self.x,a.z-self.z)-Math.hypot(b.x-self.x,b.z-self.z))[0];
-  return other ? { type: "give", target: other.id, label: `按 [G] 递给 ${other.name}` } : null;
+  if (!other) return null;
+  const heldItem = snapshot.items?.find(it => it.id === self.held) || null;
+  const meals = snapshot.protocol === 3 && snapshot.capabilities?.meals === true && snapshot.flight?.serviceEnabled === true;
+  const isMealId = (id) => /^meal_\d+$/.test(id || "");
+  if (meals && heldItem && isMealId(heldItem.id)) {
+    const tag = heldItem.heated ? "🔥 " : "🧊 ";
+    return { type: "give", target: other.id, label: `按 [G] 递交 ${tag}${heldItem.name} 给 ${other.name}` };
+  }
+  return { type: "give", target: other.id, label: `按 [G] 递给 ${other.name}` };
 }
 export function flightInteraction(snapshot, selfId, layout, scene) {
   const self = snapshot?.players.find(p => p.id === selfId), f = snapshot?.flight;
@@ -39,6 +47,8 @@ export function flightInteraction(snapshot, selfId, layout, scene) {
   }
   const candidates = [];
   const meals = snapshot.protocol === 3 && snapshot.capabilities.meals === true && f.serviceEnabled === true;
+  const isMealId = id => /^meal_[12]$/.test(id || "");
+  const heldItem = self.held ? snapshot.items.find(it => it.id === self.held) || null : null;
   if (meals && !f.paused) {
     const station=layout.stations.microwave;
     if(station&&enabled('microwave')&&facing(self,station,station.reach)&&visibleStation(self,station,layout.colliders))
@@ -58,8 +68,44 @@ export function flightInteraction(snapshot, selfId, layout, scene) {
   }
   const hit = pickCenterRayTarget({x:self.x,y:1.56,z:self.z},getCameraForward(self.yaw,self.pitch),candidates,{maxReach:2.65,maxAngleRad:0.24});
   if (!hit) return flightGiveHint(snapshot,selfId);
-  if(hit.type==='microwave')return {type:'microwave',label:snapshot.microwave.state==='ready'?'按 [E] 取出热餐':snapshot.microwave.state==='cooking'?'按 [E] 查看炉内状态':'按 [E] 将冷餐放入微波炉'};
-  if(hit.type==='serve_passenger')return {type:'serve_passenger',targetId:hit.targetId,label:`按 [E] 送餐给 ${hit.seatLabel}`};
+  if (hit.type === "microwave") {
+    const mw = snapshot.microwave || { state: "idle", remainingSec: 0 };
+    const win = snapshot.service?.window || "preflight";
+    const isMeal = Boolean(heldItem && isMealId(heldItem.id));
+    let label = "按 [E] 将冷餐放入微波炉";
+    if (mw.state === "ready") {
+      label = self.held ? "需空手按 [E] 取出热餐（先按 Q 放下）" : "按 [E] 取出热餐";
+    } else if (mw.state === "cooking") {
+      const rem = Number.isFinite(mw.remainingSec) ? Math.max(0, Math.ceil(mw.remainingSec)) : null;
+      label = rem !== null ? `微波炉加热中（服务器剩余 ${rem}s）` : "微波炉加热中";
+    } else if (win === "preflight") {
+      label = "配餐微波炉（巡航后开放加热）";
+    } else if (win === "closed") {
+      label = "配餐窗口已结束（准备降落）";
+    } else if (isMeal && !heldItem.heated) {
+      label = "按 [E] 放入微波炉加热（10s）";
+    } else if (isMeal && heldItem.heated) {
+      label = "热餐已就绪，请送给等待热餐的乘客";
+    } else {
+      label = "需手持冷餐按 [E] 加热";
+    }
+    return { type: "microwave", label };
+  }
+  if (hit.type === "serve_passenger") {
+    const isMeal = Boolean(heldItem && isMealId(heldItem.id));
+    const label = heldItem?.heated
+      ? `按 [E] 送热餐给 ${hit.seatLabel}`
+      : isMeal
+        ? `${hit.seatLabel} 需要热餐（请先加热）`
+        : `${hit.seatLabel} 需要热航空餐`;
+    return { type: "serve_passenger", targetId: hit.targetId, label };
+  }
+  if (hit.type === "grab") {
+    const mealTag = meals && isMealId(hit.item)
+      ? (hit.heated ? "🔥 " : "🧊 ")
+      : "";
+    return { type: "grab", item: hit.item, label: `按 [E] 拿起 ${mealTag}${hit.name}` };
+  }
   const label = hit.type === "grab" ? `按 [E] 拿起 ${hit.name}` : hit.type === "enter_cockpit" ? "按 [E] 进入驾驶席" : `按 [E] ${f.doorOpen ? "关闭" : "打开"}后登机门`;
   return {type:hit.type,...(hit.type === "grab" ? {item:hit.item} : {}),label};
 }

@@ -303,14 +303,38 @@ export class HudController {
    * Distinguishes confirmed success vs rejected failure, and never fakes success when offline.
    */
   showActionResult(result) {
-    if (!result || !result.message) return;
+    if (!result) return;
     if ((this.mode === "cloud-training" || this.mode === "cloud-flight") && !this.isOnline) {
       this.showToast("当前已离线，操作未送达服务端", "err");
       return;
     }
     const ok = Boolean(result.ok);
+    const code = result.code || (ok ? "OK" : "ERROR");
+    const fallbackByCode = {
+      OK: "操作已确认",
+      STALE_RUN: "航班已切换，旧指令已忽略",
+      ACTION_ID_REUSED: "重复动作参数冲突，已拒绝",
+      ACTION_ID_OLD: "动作序号已过期",
+      NOT_HOST: "仅房主可执行此操作",
+      NOT_PILOT: "仅驾驶员可执行此操作",
+      SEAT_OCCUPIED: "驾驶席已被占用",
+      OUT_OF_REACH: "距离过远，请靠近再试",
+      BLOCKED: "视线被遮挡，请调整站位",
+      HANDS_FULL: "双手已满，请先按 Q 放下物品",
+      SERVICE_NOT_OPEN: "巡航阶段才开放配餐加热与送餐",
+      SERVICE_PAUSED: "航班暂停中，配餐同步暂停",
+      SERVICE_CLOSED: "已进入进近，配餐窗口已关闭",
+      MICROWAVE_BUSY: "微波炉正在加热中，请稍候",
+      MICROWAVE_EMPTY: "微波炉内目前为空",
+      ITEM_TAKEN: "物品已被拿走、入炉或送达",
+      WRONG_ITEM: "请确认手持物品与目标匹配",
+      NOT_HOT: "餐盒尚未加热，请先放入微波炉",
+      ALREADY_SERVED: "该乘客已收到热餐",
+    };
+    const text = result.message || fallbackByCode[code];
+    if (!text) return;
     const prefix = ok ? "✅ " : "⚠ ";
-    this.showToast(`${prefix}${result.message}`, ok ? "ok" : "err");
+    this.showToast(`${prefix}${text}`, ok ? "ok" : "err");
   }
 
   showToast(msg, tone = "info") {
@@ -415,7 +439,12 @@ export class HudController {
       } else if (selfPlayer?.piloting) {
         this.el.heldItem.textContent = "正在驾驶 · 低头准星点按 GEAR / AUTO · [Shift/Ctrl] 油门刹车 · 巡航 AP 开启后 [E] 离座";
       } else if (heldObj) {
-        this.el.heldItem.textContent = `${heldObj.name}  ·  [Q/右键] 放下  ·  [G] 面向空手队友递交`;
+        const isMeal = coopMeals && /^meal_[12]$/.test(heldObj.id);
+        this.el.heldItem.textContent = isMeal
+          ? heldObj.heated
+            ? `🔥 ${heldObj.name}（热餐） · [E] 送给未服务乘客 · [G] 递交队友 · [Q] 放下`
+            : `🧊 ${heldObj.name}（冷餐） · [E] 放入微波炉加热 · [G] 递交队友 · [Q] 放下`
+          : `${heldObj.name}  ·  [Q/右键] 放下  ·  [G] 面向空手队友递交`;
       } else {
         this.el.heldItem.textContent = "双手空空（准星对准物品/舱门/驾驶位按 [E]）";
       }
@@ -493,8 +522,8 @@ export class HudController {
     const targetServe = f.targetServeCount ?? 0;
     const meals = snapshot.capabilities?.meals === true && f.serviceEnabled === true;
 
-    const itemNameById = new Map();
-    for (const it of items) itemNameById.set(it.id, it.name);
+    const itemById = new Map();
+    for (const it of items) itemById.set(it.id, it);
 
     const parts = [
       this.isOnline ? "1" : "0",
@@ -503,10 +532,10 @@ export class HudController {
       f.paused ? `P:${f.pauseReason || ""}` : "R",
       f.gearDown ? "1" : "0",
       `${served}/${targetServe}`,
-      `${mw.state}:${Math.ceil(mw.timer || 0)}`,
+      `${mw.state}:${Math.ceil(mw.remainingSec || 0)}`,
       snapshot.service?.window || '',
-      ...passengers.map((px) => `${px.id}:${px.need ? px.need.kind : ""}`),
-      ...onlinePlayers.map((p) => `${p.id}:${p.piloting ? 1 : 0}:${p.held || ""}`),
+      ...passengers.map((px) => `${px.id}:${px.served ? 1 : 0}:${px.need ? px.need.kind : ""}`),
+      ...onlinePlayers.map((p) => `${p.id}:${p.piloting ? 1 : 0}:${p.held || ""}:${itemById.get(p.held)?.heated ? 1 : 0}`),
     ];
     const key = parts.join("|");
     if (key === this.lastCloudFlightPanelKey) return;
@@ -541,27 +570,32 @@ export class HudController {
     }
 
     if (meals) {
-    addRow("🍱 有限热餐协作", `${served} / ${targetServe}`, served < targetServe && snapshot.phase === "cruise");
-    const windowText={preflight:'巡航后开始',open:'加热与送餐开放',paused:'随航班暂停',closed:'已结束 · 准备降落'};
-    addRow('配餐窗口',windowText[snapshot.service?.window]||'等待同步');
-    if (mw.state === "cooking") {
-      addRow("⏱ 微波炉加热中", Number.isFinite(mw.remainingSec)?`${Math.max(0, Math.ceil(mw.remainingSec))}s`:'—', false);
-    } else if (mw.state === "ready") {
-      addRow("🔔 热餐已出炉", "快去取出!", true);
-    }
+      const win = snapshot.service?.window || "preflight";
+      const paused = f.paused === true || win === "paused";
+      addRow("🍱 有限热餐协作", `${served} / ${targetServe}`, served < targetServe && win === "open");
+      const windowText = { preflight: "巡航后开始", open: "加热与送餐开放", paused: "随航班暂停", closed: "已结束 · 准备降落" };
+      addRow("配餐窗口", windowText[win] || "等待同步", paused);
+      if (mw.state === "cooking") {
+        const secLabel = Number.isFinite(mw.remainingSec) ? `${Math.max(0, Math.ceil(mw.remainingSec))}s` : "—";
+        addRow(paused ? "⏸ 微波炉已暂停" : win === "closed" ? "加热已停止" : "🔥 微波炉加热中", paused ? `剩余 ${secLabel}` : `剩 ${secLabel}`, paused);
+      } else if (mw.state === "ready") {
+        addRow("🔔 热餐已出炉", snapshot.phase === "debrief" ? "本趟已结束" : paused ? "恢复后取出" : "空手 [E] 取出", !paused);
+      }
 
-    for (const pax of passengers) {
-      if (pax.need) {
-        addRow(`🍽 ${pax.seatLabel || pax.id} 点单`, pax.need.label || "热航空餐", true);
-      } else if (pax.served === true) {
-        addRow(`✅ ${pax.seatLabel || pax.id}`, '热餐已送达');
+      for (const pax of passengers) {
+        if (pax.need) {
+          addRow(`🍽 ${pax.seatLabel || pax.id} 等热餐`, pax.need.label || "热航空餐", win === "open");
+        } else if (pax.served === true) {
+          addRow(`✅ ${pax.seatLabel || pax.id}`, "热餐已送达");
+        }
       }
     }
 
-    }
-
     for (const p of onlinePlayers) {
-      const heldName = p.held ? itemNameById.get(p.held) || String(p.held) : null;
+      const held = p.held ? itemById.get(p.held) : null;
+      const heldName = held
+        ? (meals && /^meal_[12]$/.test(held.id) ? `${held.heated ? "🔥 " : "🧊 "}${held.name}` : held.name)
+        : (p.held ? String(p.held) : null);
       const tag = p.id === selfId ? `${p.name} (你)` : p.name;
       const status = p.piloting ? "✈️ 驾驶中" : heldName ? `手持: ${heldName}` : "空手";
       addRow(`🧑‍✈️ ${tag}`, status, false);

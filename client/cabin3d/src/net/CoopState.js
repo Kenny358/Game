@@ -48,5 +48,5 @@ export function normalizeCoopState(raw){
     items:state.items.map(it=>({...it,kind:it.kind==='meal'?'frozen_meal':it.kind})),
     passengers:raw.passengers.map(p=>({...p,bounceY:0,seatX:p.x,wandering:false,lost:false,buckled:true,
       taped:false,slapStunTimer:0,stolenCash:0,expression:p.served?'happy':'neutral',
-      bubbleText:p.served?'✅ 热餐已送达':'🍱 请送热餐'}))};
+      bubbleText:p.served?`✅ ${p.seatLabel} 已送达`:`🍱 ${p.seatLabel} 等热餐`}))};
 }

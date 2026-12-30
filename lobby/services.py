@@ -48,5 +48,5 @@ def room_snapshot(room, user):
                 "online": s.last_seen > now - timedelta(seconds=45)} for s in members]
     return {"code": room.code, "state": room.state, "locked": room.locked,
             "players": players, "self": user.pk, "host": room.host_id,
-            "can_start": len(players) >= 2 and all(p["ready"] and p["online"] for p in players),
+            "can_start": len(players) >= 1 and all(p["ready"] and p["online"] for p in players),
             "expires_at": room.expires_at.isoformat()}

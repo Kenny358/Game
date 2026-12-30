@@ -220,7 +220,7 @@ def room_action(request, room_id, action):
                 room.seats.update(ready=False)
             elif action == "briefing":
                 if room.state != "waiting" or not room_snapshot(room, request.user)["can_start"]:
-                    messages.error(request, "至少两名在线成员全部准备后，才能进入简报。")
+                    messages.error(request, "支持单人训练；房间内所有成员须在线并准备后，由房主进入简报。离线成员可重新回房，或由房主移除。")
                 else:
                     room.state, room.locked = "briefing", True
             elif action == "back":

@@ -24,9 +24,17 @@ class FlightAccessTests(TestCase):
         self.client.post(reverse("create"), {"game": "flight_mvp"})
         room = Room.objects.get()
         self.assertEqual(room.game, "flight_mvp")
+        state_url = reverse("state", args=[room.pk])
+        self.assertFalse(self.client.get(state_url).json()["can_start"])
         self.client.post(reverse("action", args=[room.pk, "ready"]))
+        self.assertTrue(self.client.get(state_url).json()["can_start"])
         self.client.post(reverse("action", args=[room.pk, "briefing"]))
+        room.refresh_from_db()
+        self.assertEqual(room.state, "briefing")
+        self.assertTrue(room.locked)
         self.assertContains(self.client.get(reverse("room", args=[room.pk])), "V2 短途航班")
+        self.assertEqual(self.client.post(reverse("cabin-ticket", args=[room.pk])).json()["protocol"], 2)
+        self.assertContains(self.client.get(reverse("cabin", args=[room.pk])), '"mode": "cloud-flight"')
 
     @override_settings(HUB_FLIGHT_V2_ENABLED=False)
     def test_home_hides_v2_when_release_flag_is_off(self):

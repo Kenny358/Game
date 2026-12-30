@@ -114,7 +114,35 @@ class BoundaryTests(TestCase):
         self.assertEqual(client.post(reverse("join"), {"code": self.room.code}).status_code, 404)
         self.assertEqual(client.get(reverse("state", args=[self.room.pk])).status_code, 404)
 
-    def test_start_requires_all_ready_online_and_two_players(self):
+    def test_single_ready_host_can_start_training_and_enter_cabin(self):
+        state_url = reverse("state", args=[self.room.pk])
+        self.assertFalse(self.client.get(state_url).json()["can_start"])
+        self.client.post(self.action("ready"))
+        self.assertTrue(self.client.get(state_url).json()["can_start"])
+        page = self.client.get(reverse("room", args=[self.room.pk]))
+        self.assertNotContains(page, 'id="start-button" disabled')
+        self.client.post(self.action("ready"))
+        self.assertFalse(self.client.get(state_url).json()["can_start"])
+        self.client.post(self.action("briefing"))
+        self.room.refresh_from_db()
+        self.assertEqual(self.room.state, "waiting")
+        self.client.post(self.action("ready"))
+        self.client.post(self.action("briefing"))
+        self.room.refresh_from_db()
+        self.assertEqual(self.room.state, "briefing")
+        self.assertTrue(self.room.locked)
+        self.assertEqual(self.client.post(reverse("cabin-ticket", args=[self.room.pk])).json()["protocol"], 1)
+        self.assertContains(self.client.get(reverse("cabin", args=[self.room.pk])), '"mode": "cloud-training"')
+
+    def test_multiple_members_cannot_start_until_everyone_is_ready(self):
+        Membership.objects.create(room=self.room, user=self.users[1])
+        self.client.post(self.action("ready"))
+        self.assertFalse(self.client.get(reverse("state", args=[self.room.pk])).json()["can_start"])
+        self.client.post(self.action("briefing"))
+        self.room.refresh_from_db()
+        self.assertEqual(self.room.state, "waiting")
+
+    def test_start_requires_all_members_ready_and_online(self):
         self.client.post(self.action("briefing"))
         self.room.refresh_from_db()
         self.assertEqual(self.room.state, "waiting")

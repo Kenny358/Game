@@ -112,6 +112,7 @@ export class SkyAndRunway {
     );
     greenZone.rotation.x = -Math.PI / 2;
     greenZone.position.set(0, -1.93, -108);
+    this.greenZone = greenZone;
     this.runwayGroup.add(greenZone);
 
     // RED overrun danger zone + Crash barrier at end of runway (z = -220)
@@ -215,7 +216,19 @@ export class SkyAndRunway {
     }
 
     // Runway visibility: boarding/takeoff, final 9km approach, and live on-runway braking rollout!
-    if (snapshot.phase === "boarding" || snapshot.phase === "takeoff") {
+    if (snapshot.protocol === 2) {
+      // Same metre scale on all axes: 220 visual units = full authoritative runway.
+      const scale = 220 / f.runwayLengthM;
+      const widthScale = (snapshot.route.runwayWidthM * scale) / 24;
+      this.runwayGroup.scale.set(widthScale, 1, 1);
+      const start = f.brakeZoneStartM * scale, end = f.brakeZoneEndM * scale;
+      this.greenZone.scale.y = (end - start) / 150;
+      this.greenZone.position.z = -(start + end) / 2;
+      this.runwayGroup.visible = snapshot.phase !== "cruise" && snapshot.phase !== "debrief";
+      const ground = snapshot.phase === "boarding" || snapshot.phase === "takeoff";
+      const z = ground ? f.runwayPosM * scale + 15 : -f.thresholdDistanceM * scale;
+      this.runwayGroup.position.set(-f.lateralOffsetM * scale, -f.altitudeM * scale, z);
+    } else if (snapshot.phase === "boarding" || snapshot.phase === "takeoff") {
       this.runwayGroup.visible = true;
       this.runwayGroup.position.set(0, -f.altitudeM * 0.2, 20 + ((f.elapsedSec * speedMps) % 28));
     } else if (snapshot.phase === "rollout") {

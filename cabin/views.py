@@ -13,6 +13,9 @@ from lobby.services import limited, mutation
 from lobby.views import authorized_room
 from .auth import digest
 from .layout import public_layout
+from .flight_layout import public_flight_layout
+from .protocol import game_spec
+from django.http import Http404
 
 
 @login_required
@@ -24,12 +27,19 @@ def cabin_view(request, room_id):
             messages.info(request, "请先由房主在成员准备好后打开航班简报。")
             return redirect("room", room_id=room_id)
         Membership.objects.filter(pk=seat.pk).update(last_seen=timezone.now())
+        try:
+            spec = game_spec(seat.room.game)
+        except ValueError:
+            raise Http404
+    if spec["protocol"] == 2 and request.GET.get("client") == "legacy":
+        return JsonResponse({"error": "旧客户端仅支持 V1 训练房。"}, status=409)
     template = "cabin/cabin_legacy.html" if request.GET.get("client") == "legacy" else "cabin/cabin.html"
     return render(request, template, {"room": seat.room, "config": {
         "room": str(room_id), "code": seat.room.code, "name": request.user.username,
         "self": request.user.pk, "ticketUrl": f"/rooms/{room_id}/cabin/ticket/",
         "socketPath": f"/ws/cabin/{room_id}/", "roomUrl": f"/rooms/{room_id}/",
-        "mode": "cloud-training", "layout": public_layout(),
+        "mode": spec["mode"], "protocol": spec["protocol"], "hostId": seat.room.host_id,
+        "layout": public_flight_layout() if spec["protocol"] == 2 else public_layout(),
     }})
 
 
@@ -40,6 +50,10 @@ def ticket_view(request, room_id):
         seat = authorized_room(request, room_id)
         if seat.room.state != "briefing":
             return JsonResponse({"error": "机舱已关闭，请返回准备室。"}, status=403)
+        try:
+            spec = game_spec(seat.room.game)
+        except ValueError:
+            return JsonResponse({"error": "该房间类型尚未开放。"}, status=403)
         if limited(request.user.pk, "cabin-ticket", 20, 60):
             return JsonResponse({"error": "重连过于频繁，请稍后再试。"}, status=429)
         now = timezone.now()
@@ -48,4 +62,4 @@ def ticket_view(request, room_id):
         token = secrets.token_urlsafe(32)
         CabinTicket.objects.create(token_digest=digest(token), session_digest=digest(request.session.session_key),
             user=request.user, room=seat.room, expires_at=now + timedelta(seconds=30))
-    return JsonResponse({"ticket": token, "protocol": 1})
+    return JsonResponse({"ticket": token, "protocol": spec["protocol"]})

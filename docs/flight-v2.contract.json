@@ -1,0 +1,473 @@
+{
+  "revision": "flight-v2.0",
+  "protocol": 2,
+  "roomGame": "flight_mvp",
+  "mode": "cloud-flight",
+  "stage": "driving",
+  "inputFields": [
+    "forward",
+    "pilotBrake",
+    "pilotPitch",
+    "pilotRoll",
+    "pilotThrottle",
+    "pitch",
+    "runId",
+    "seq",
+    "strafe",
+    "type",
+    "yaw"
+  ],
+  "actions": {
+    "grab": {
+      "fields": [
+        "actionId",
+        "item",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "drop": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "give": {
+      "fields": [
+        "actionId",
+        "runId",
+        "target",
+        "type"
+      ],
+      "enabled": true
+    },
+    "enter_cockpit": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "leave_cockpit": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "toggle_door": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "toggle_autopilot": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "toggle_gear": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "restart_flight": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "microwave": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": false
+    },
+    "serve_passenger": {
+      "fields": [
+        "actionId",
+        "runId",
+        "targetId",
+        "type"
+      ],
+      "enabled": false
+    }
+  },
+  "resultFields": [
+    "type",
+    "actionId",
+    "actionType",
+    "runId",
+    "currentRunId",
+    "ok",
+    "code",
+    "message",
+    "revision"
+  ],
+  "errorCodes": [
+    "OK",
+    "BAD_PACKET",
+    "STALE_RUN",
+    "ACTION_ID_REUSED",
+    "ACTION_ID_OLD",
+    "RATE_LIMITED",
+    "NOT_AVAILABLE",
+    "NOT_HOST",
+    "WRONG_PHASE",
+    "NOT_PILOT",
+    "SEAT_OCCUPIED",
+    "HANDS_FULL",
+    "OUT_OF_REACH",
+    "BLOCKED",
+    "NO_SAFE_EXIT",
+    "AUTOPILOT_REQUIRED",
+    "ITEM_UNAVAILABLE",
+    "TARGET_UNAVAILABLE",
+    "EMPTY_HANDS",
+    "INPUT_INVALID"
+  ],
+  "capabilities": {
+    "driving": true,
+    "meals": false,
+    "crewModels": false,
+    "actions": [
+      "grab",
+      "drop",
+      "give",
+      "enter_cockpit",
+      "leave_cockpit",
+      "toggle_door",
+      "toggle_autopilot",
+      "toggle_gear",
+      "restart_flight"
+    ],
+    "revision": "flight-v2.0"
+  },
+  "layout": {
+    "width": 3.8,
+    "length": 15.0,
+    "height": 2.65,
+    "radius": 0.23,
+    "speed": 2.25,
+    "seats": [
+      {
+        "x": -1.48,
+        "z": -3.7
+      },
+      {
+        "x": -0.91,
+        "z": -3.7
+      },
+      {
+        "x": 0.91,
+        "z": -3.7
+      },
+      {
+        "x": 1.48,
+        "z": -3.7
+      },
+      {
+        "x": -1.48,
+        "z": -1.8
+      },
+      {
+        "x": -0.91,
+        "z": -1.8
+      },
+      {
+        "x": 0.91,
+        "z": -1.8
+      },
+      {
+        "x": 1.48,
+        "z": -1.8
+      },
+      {
+        "x": -1.48,
+        "z": 0.1
+      },
+      {
+        "x": -0.91,
+        "z": 0.1
+      },
+      {
+        "x": 0.91,
+        "z": 0.1
+      },
+      {
+        "x": 1.48,
+        "z": 0.1
+      },
+      {
+        "x": -1.48,
+        "z": 2.0
+      },
+      {
+        "x": -0.91,
+        "z": 2.0
+      },
+      {
+        "x": 0.91,
+        "z": 2.0
+      },
+      {
+        "x": 1.48,
+        "z": 2.0
+      }
+    ],
+    "counters": [
+      {
+        "x": -1.32,
+        "z": 4.7,
+        "width": 0.86,
+        "depth": 1.8,
+        "height": 0.92
+      },
+      {
+        "x": 1.32,
+        "z": 4.7,
+        "width": 0.86,
+        "depth": 1.8,
+        "height": 0.92
+      }
+    ],
+    "colliders": [
+      {
+        "x": -1.48,
+        "z": -3.7,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": -0.91,
+        "z": -3.7,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": 0.91,
+        "z": -3.7,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": 1.48,
+        "z": -3.7,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": -1.48,
+        "z": -1.8,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": -0.91,
+        "z": -1.8,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": 0.91,
+        "z": -1.8,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": 1.48,
+        "z": -1.8,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": -1.48,
+        "z": 0.1,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": -0.91,
+        "z": 0.1,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": 0.91,
+        "z": 0.1,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": 1.48,
+        "z": 0.1,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": -1.48,
+        "z": 2.0,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": -0.91,
+        "z": 2.0,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": 0.91,
+        "z": 2.0,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": 1.48,
+        "z": 2.0,
+        "width": 0.55,
+        "depth": 0.86
+      },
+      {
+        "x": -1.32,
+        "z": 4.7,
+        "width": 0.86,
+        "depth": 1.8,
+        "height": 0.92
+      },
+      {
+        "x": 1.32,
+        "z": 4.7,
+        "width": 0.86,
+        "depth": 1.8,
+        "height": 0.92
+      },
+      {
+        "id": "bulkhead_left",
+        "x": -1.21,
+        "z": -5.35,
+        "width": 1.38,
+        "depth": 0.24,
+        "height": 2.65
+      },
+      {
+        "id": "bulkhead_right",
+        "x": 1.21,
+        "z": -5.35,
+        "width": 1.38,
+        "depth": 0.24,
+        "height": 2.65
+      },
+      {
+        "id": "cockpit_console",
+        "x": 0,
+        "z": -6.95,
+        "width": 3.4,
+        "depth": 0.65,
+        "height": 1.05
+      }
+    ],
+    "bulkheadWalls": [
+      {
+        "id": "bulkhead_left",
+        "x": -1.21,
+        "z": -5.35,
+        "width": 1.38,
+        "depth": 0.24,
+        "height": 2.65
+      },
+      {
+        "id": "bulkhead_right",
+        "x": 1.21,
+        "z": -5.35,
+        "width": 1.38,
+        "depth": 0.24,
+        "height": 2.65
+      }
+    ],
+    "cockpitConsole": {
+      "id": "cockpit_console",
+      "x": 0,
+      "z": -6.95,
+      "width": 3.4,
+      "depth": 0.65,
+      "height": 1.05
+    },
+    "stations": {
+      "pilotSeat": {
+        "id": "pilot_seat",
+        "name": "驾驶位",
+        "x": -0.42,
+        "y": 0.95,
+        "z": -6.15,
+        "reach": 1.95
+      },
+      "cabinDoor": {
+        "id": "cabin_door",
+        "name": "登机舱门",
+        "x": -1.72,
+        "y": 1.15,
+        "z": 6.1,
+        "reach": 2.05
+      },
+      "microwave": {
+        "id": "microwave",
+        "name": "配餐微波炉",
+        "x": 1.28,
+        "y": 1.22,
+        "z": 5.32,
+        "reach": 1.95
+      }
+    },
+    "spawns": [
+      [
+        -0.32,
+        5.9
+      ],
+      [
+        0.32,
+        5.9
+      ],
+      [
+        -0.32,
+        6.65
+      ],
+      [
+        0.32,
+        6.65
+      ],
+      [
+        -0.32,
+        5.15
+      ],
+      [
+        0.32,
+        5.15
+      ]
+    ],
+    "interaction": {
+      "grabReach": 1.85,
+      "giveReach": 1.7,
+      "rangeMetric": "horizontal",
+      "facingDot": 0.25
+    }
+  },
+  "fixtures": "client/tests/fixtures/flight-v2"
+}

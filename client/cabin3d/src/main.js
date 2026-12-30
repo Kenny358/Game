@@ -6,6 +6,7 @@ import { CabinScene } from "./render/CabinScene.js";
 import { InputController } from "./input/InputController.js";
 import { SoundEngine } from "./audio/SoundEngine.js";
 import { HudController } from "./ui/HudController.js";
+import { flightInteraction, flightGiveHint } from "./net/FlightInteraction.js";
 import { startupStage, startupFailure } from "./Startup.js";
 
 async function bootstrap() {
@@ -14,6 +15,8 @@ async function bootstrap() {
   // Invalid embedded configuration must fail visibly, never fall back to a local game.
   const cabinCfg = cloud ? JSON.parse(embedded.textContent) : null;
   if (cloud) startupStage("config");
+  const cloudFlight = cloud && cabinCfg.protocol === 2;
+  const mode = cloud ? (cloudFlight ? "cloud-flight" : "cloud-training") : "local";
   const config = await loadGameConfig();
   if (cloud) applyServerLayout(config, cabinCfg.layout);
   const canvas = document.getElementById("scene");
@@ -32,14 +35,17 @@ async function bootstrap() {
 
   const hud = new HudController({
     onSelectRoute: (routeId, aiCrewEnabled) => { sound.unlock(); act({ type: "start_route", routeId, aiCrewEnabled }); },
+    onRestartFlight: () => act({ type: "restart_flight" }),
     onContinueDebrief: () => act({ type: "continue_debrief" }),
     onMuteToggle: (muted) => sound.setMuted(muted),
   });
-  hud.setMode(cloud ? "cloud-training" : "local", { roomCode: cabinCfg?.code });
-  const currentHint = () => transport.getInteractionHint(input);
+  hud.setMode(mode, { roomCode: cabinCfg?.code, isHost: cabinCfg?.hostId === selfId });
+  const currentHint = () => cloudFlight
+    ? (transport.canSendInput() ? flightInteraction(transport.getRenderState(0, input), selfId, transport.layout, scene) : null)
+    : transport.getInteractionHint(input);
   const interact = () => {
     const hint = currentHint();
-    if (hint && hint.type !== "hint") act(hint);
+    if (hint && hint.type !== "hint" && (!cloudFlight || hint.type !== "give")) act(hint);
     else if (cloud) hud.showToast("靠近并面向物品，再按 E；递交时请面向空手队友");
   };
   const input = new InputController(canvas, {
@@ -52,15 +58,15 @@ async function bootstrap() {
       else interact();
     },
     onGive: () => {
-      const hint = currentHint();
+      const hint = cloudFlight ? flightGiveHint(transport.getRenderState(0, input), selfId) : currentHint();
       if (hint?.type === "give") act(hint);
       else hud.showToast("靠近并面向一名空手队友，再按 G");
     },
     onDrop: () => act({ type: "drop" }),
     onSlap: () => { if (!cloud) { scene?.triggerSlapAnim(); act({ type: "slap" }); } },
     onThrow: (charge) => { if (!cloud) act({ type: "throw", charge }); },
-    onAutopilot: () => { if (!cloud) act({ type: "toggle_autopilot" }); },
-    onGear: () => { if (!cloud) act({ type: "toggle_gear" }); },
+    onAutopilot: () => { if (!cloud || cloudFlight) act({ type: "toggle_autopilot" }); },
+    onGear: () => { if (!cloud || cloudFlight) act({ type: "toggle_gear" }); },
     onFlapsOrHatch: () => {
       if (cloud) return;
       const self = latestSnapshot?.players.find((p) => p.id === selfId);
@@ -70,14 +76,17 @@ async function bootstrap() {
     onToggleHelp: () => hud.toggleHelp(),
   });
 
-  input.setMode(cloud ? "cloud-training" : "local");
+  input.setMode(mode);
 
   const syncEnabled = () => input.setEnabled(connected && entered && latestSnapshot && !["briefing", "debrief"].includes(latestSnapshot.phase));
   function sendInput() {
     if (cloud && !transport.canSendInput()) return;
     const self = latestSnapshot?.players.find((p) => p.id === selfId);
     const packet = input.sampleInput(Boolean(self?.piloting));
-    if (!input.enabled || document.hidden) { packet.forward = 0; packet.strafe = 0; }
+    if (!input.enabled || document.hidden) {
+      input.resetAxes();
+      Object.assign(packet, { forward: 0, strafe: 0, pilotThrottle: 0, pilotPitch: 0, pilotRoll: 0, pilotBrake: false });
+    }
     const sent = transport.sendInput(packet);
     if (cloud && !sent) input.seq--;
   }
@@ -105,11 +114,23 @@ async function bootstrap() {
   });
   transport.onResult((result) => {
     hud.showActionResult(result);
-    if (cloud && result.ok) { scene?.triggerUseAnim(); sound.play("pickup"); }
+    if (cloud && result.ok) {
+      scene?.triggerUseAnim();
+      if (["toggle_gear", "toggle_autopilot"].includes(result.actionType)) scene?.pressCockpitButtonVisual(result.actionType);
+      if (!cloudFlight || ["grab", "give", "drop"].includes(result.actionType)) sound.play("pickup");
+    }
   });
   transport.onState((snapshot) => {
+    const previous = latestSnapshot;
+    if (cloudFlight && previous && (snapshot.runId !== previous.runId || snapshot.players.find((p) => p.id === selfId)?.piloting !== previous.players.find((p) => p.id === selfId)?.piloting)) {
+      input.resetAxes();
+      const self = snapshot.players.find((p) => p.id === selfId);
+      input.yaw = self?.yaw ?? 0; input.pitch = self?.pitch ?? -0.04;
+    }
     latestSnapshot = snapshot;
     syncEnabled();
+    // Authoritative phase/host/offline UI must update even when a background tab has no WebGL frames.
+    if (cloudFlight) hud.update(snapshot, selfId, currentHint(), 0);
     for (const event of snapshot.events || []) {
       scene?.handleEvents([event]);
       if (event.sound) sound.play(event.sound);
@@ -128,7 +149,7 @@ async function bootstrap() {
     canvas.focus();
     canvas.requestPointerLock?.()?.catch?.(() => {});
   });
-  window.addEventListener("pagehide", () => { running = false; transport.disconnect(); }, { once: true });
+  window.addEventListener("pagehide", () => { running = false; transport.disconnect(); input.dispose(); hud.dispose(); sound.dispose?.(); }, { once: true });
   window.addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
 
   let info;
@@ -152,7 +173,10 @@ async function bootstrap() {
     // Yield before synchronous scene creation so the stage can reach the screen.
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
-  try { scene = new CabinScene(canvas, config); }
+  try {
+    scene = new CabinScene(canvas, config);
+    if (cloud) scene.setCockpitButtonWhitelist(cloudFlight ? ["toggle_gear", "toggle_autopilot"] : []);
+  }
   catch (error) { transport.disconnect(); throw error; }
   if (cloud) startupStage("frame");
   syncEnabled();

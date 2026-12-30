@@ -16,10 +16,10 @@ def number(value, lower, upper):
     return type(value) in (int, float) and math.isfinite(value) and lower <= value <= upper
 
 
-def walkable(x, z, players=(), ignore=None):
+def walkable(x, z, players=(), ignore=None, colliders=COLLIDERS):
     if abs(x) > WIDTH / 2 - RADIUS - 0.06 or abs(z) > LENGTH / 2 - RADIUS - 0.16:
         return False
-    for box in COLLIDERS:
+    for box in colliders:
         near_x = max(box["x"] - box["width"] / 2, min(x, box["x"] + box["width"] / 2))
         near_z = max(box["z"] - box["depth"] / 2, min(z, box["z"] + box["depth"] / 2))
         if (x - near_x) ** 2 + (z - near_z) ** 2 < RADIUS ** 2:
@@ -30,13 +30,13 @@ def walkable(x, z, players=(), ignore=None):
     return True
 
 
-def moved(x, z, yaw, forward, strafe, dt, players=(), ignore=None):
+def moved(x, z, yaw, forward, strafe, dt, players=(), ignore=None, colliders=COLLIDERS):
     scale = max(1.0, math.hypot(forward, strafe))
     dx = (-math.sin(yaw) * forward + math.cos(yaw) * strafe) * SPEED * dt / scale
     dz = (-math.cos(yaw) * forward - math.sin(yaw) * strafe) * SPEED * dt / scale
-    if walkable(x + dx, z, players, ignore):
+    if walkable(x + dx, z, players, ignore, colliders):
         x += dx
-    if walkable(x, z + dz, players, ignore):
+    if walkable(x, z + dz, players, ignore, colliders):
         z += dz
     return x, z
 
@@ -62,6 +62,7 @@ class Player:
 
 @dataclass
 class World:
+    colliders = COLLIDERS
     epoch: str = field(default_factory=lambda: uuid.uuid4().hex)
     players: dict = field(default_factory=dict)
     items: dict = field(default_factory=lambda: {item["id"]: dict(item, owner=None) for item in ITEMS})
@@ -80,7 +81,7 @@ class World:
         if len(self.players) >= 6:
             raise ValueError("机舱已满，请稍后再试。")
         for x, z in SPAWNS:
-            if walkable(x, z, self.players.values()):
+            if walkable(x, z, self.players.values(), colliders=self.colliders):
                 player = Player(user_id, name, x, z, input_at=now, colour=user_id % 6)
                 self.players[user_id] = player
                 return player
@@ -127,7 +128,7 @@ class World:
             if now - player.input_at > 0.25:
                 player.forward = player.strafe = 0
             player.x, player.z = moved(player.x, player.z, player.yaw, player.forward, player.strafe,
-                                       STEP, self.players.values(), player.id)
+                                       STEP, self.players.values(), player.id, self.colliders)
             player.ack = player.seq
 
     def facing(self, player, x, z, reach):
@@ -141,7 +142,7 @@ class World:
         item = self.items[player.held]
         x = player.x - math.sin(player.yaw) * 0.65
         z = player.z - math.cos(player.yaw) * 0.65
-        if not walkable(x, z):
+        if not walkable(x, z, colliders=self.colliders):
             x, z = player.x, player.z
         item.update(owner=None, x=x, y=0.08, z=z)
         player.held = None

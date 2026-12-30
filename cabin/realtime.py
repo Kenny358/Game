@@ -4,29 +4,42 @@ import contextlib
 import json
 import logging
 import time
-from collections import deque
+from collections import deque, OrderedDict
 
 from channels.generic.websocket import AsyncWebsocketConsumer
 from django.conf import settings
 from django.db import DatabaseError
 
-from .auth import consume_ticket, heartbeat, validate_access
+from .auth import consume_ticket, heartbeat, validate_access, room_context
 from .engine import STEP, World
 from .layout import public_layout
+from .flight_layout import public_flight_layout
+from .flight_world import FlightWorld
+from .protocol import game_spec, ACTION_FIELDS
 
 PROTOCOL = 1
 logger = logging.getLogger(__name__)
 
 
 class RoomRuntime:
-    def __init__(self, room_id):
-        self.room_id, self.world, self.peers = room_id, World(), {}
+    def __init__(self, room_id, game="flight", host_id=None):
+        self.room_id, self.game, self.peers = room_id, game, {}
+        self.protocol = game_spec(game)["protocol"]
+        self.world = FlightWorld(host_id) if self.protocol == 2 else World()
+        self.layout = public_flight_layout() if self.protocol == 2 else public_layout()
+        self.loop = asyncio.get_running_loop()
+        self.invalidated = False
         self.last_used = time.monotonic()
         self.task = asyncio.create_task(self.run())
 
     async def run(self):
         try:
             while True:
+                if self.invalidated:
+                    await asyncio.gather(*(p.end_session("access_denied", 4403) for p in list(self.peers.values())), return_exceptions=True)
+                    if runtimes.get(self.room_id) is self:
+                        runtimes.pop(self.room_id, None)
+                    return
                 started = time.monotonic()
                 self.world.step(started)
                 if self.world.tick % 2 == 0:
@@ -44,6 +57,13 @@ class RoomRuntime:
 runtimes = {}
 
 
+def invalidate_room(room_id):
+    """Called after a committed lobby transition; mutation runs on the ASGI loop."""
+    runtime = runtimes.get(str(room_id))
+    if runtime and not runtime.loop.is_closed():
+        runtime.loop.call_soon_threadsafe(setattr, runtime, "invalidated", True)
+
+
 class CabinConsumer(AsyncWebsocketConsumer):
     async def connect(self):
         self.runtime = None
@@ -56,11 +76,16 @@ class CabinConsumer(AsyncWebsocketConsumer):
         self.session_key = self.scope["session"].session_key
         self.messages = deque()
         self.actions = deque()
+        self.action_results, self.last_action_id = OrderedDict(), 0
         self.last_message = time.monotonic()
         if settings.PRODUCTION and self.scope.get("scheme") != "wss":
             await self.close(code=4403)
             return
         if not self.user.is_authenticated or not self.session_key or not await validate_access(self.session_key, self.room_id, self.user.pk):
+            await self.close(code=4403)
+            return
+        self.context = await room_context(self.room_id)
+        if self.context is None:
             await self.close(code=4403)
             return
         await self.accept()
@@ -145,17 +170,21 @@ class CabinConsumer(AsyncWebsocketConsumer):
             return
         if not self.runtime:
             if (set(packet) != {"type", "protocol", "ticket"} or packet["type"] != "hello"
-                    or type(packet["protocol"]) is not int or packet["protocol"] != PROTOCOL
+                    or type(packet["protocol"]) is not int or packet["protocol"] != self.context["protocol"]
                     or not await consume_ticket(packet["ticket"], self.session_key, self.room_id, self.user.pk)
-                    or not await validate_access(self.session_key, self.room_id, self.user.pk)):
+                    or not await validate_access(self.session_key, self.room_id, self.user.pk)
+                    or await room_context(self.room_id) != self.context):
                 await self.end_session("access_denied", 4403)
                 return
-            if self.room_id not in runtimes:
-                if len(runtimes) >= 32:
+            if self.room_id not in runtimes or runtimes[self.room_id].invalidated:
+                if self.room_id not in runtimes and len(runtimes) >= 32:
                     await self.close(code=4429)
                     return
-                runtimes[self.room_id] = RoomRuntime(self.room_id)
+                runtimes[self.room_id] = RoomRuntime(self.room_id, self.context["game"], self.context["hostId"])
             runtime = runtimes[self.room_id]
+            if runtime.game != self.context["game"]:
+                await self.end_session("access_denied", 4403)
+                return
             try:
                 runtime.world.attach(self.user.pk, self.user.username)
             except ValueError:
@@ -169,9 +198,12 @@ class CabinConsumer(AsyncWebsocketConsumer):
                 await old.end_session("replaced", 4409)
             if self.deadline:
                 self.deadline.cancel()
-            self.queue_event({"type": "welcome", "protocol": PROTOCOL, "self": self.user.pk,
-                              "layout": public_layout(), "state": runtime.world.snapshot()})
+            self.queue_event({"type": "welcome", "protocol": runtime.protocol, "self": self.user.pk,
+                              "layout": runtime.layout, "state": runtime.world.snapshot()})
             self.monitor = asyncio.create_task(self.access_monitor())
+            return
+        if self.runtime.invalidated:
+            await self.end_session("access_denied", 4403)
             return
         if self.runtime.peers.get(self.user.pk) is not self:
             await self.end_session("replaced", 4409)
@@ -181,12 +213,19 @@ class CabinConsumer(AsyncWebsocketConsumer):
             return
         if packet.get("type") == "input":
             if not self.runtime.world.input(self.user.pk, packet, now):
-                self.queue_event({"type": "result", "ok": False, "message": "输入无效，请重新连接。"})
+                if self.runtime.protocol == 2:
+                    code = "STALE_RUN" if packet.get("runId") != self.runtime.world.run_id else "INPUT_INVALID"
+                    self.queue_event(self.runtime.world.result(packet, False, code, "输入无效，请等待同步或重新连接。"))
+                else:
+                    self.queue_event({"type": "result", "ok": False, "message": "输入无效，请重新连接。"})
             return
         if packet.get("type") == "ping" and set(packet) == {"type", "time"}:
             timestamp = packet["time"]
             if type(timestamp) in (int, float) and 0 <= timestamp < 10**16:
                 self.queue_event({"type": "pong", "time": timestamp})
+            return
+        if self.runtime.protocol == 2:
+            self.flight_action(packet, now)
             return
         while self.actions and now - self.actions[0] > 1:
             self.actions.popleft()
@@ -197,6 +236,48 @@ class CabinConsumer(AsyncWebsocketConsumer):
         ok, message = self.runtime.world.action(self.user.pk, packet)
         self.queue_event({"type": "result", "ok": ok, "message": message})
         snapshot = self.runtime.world.snapshot()
+        for peer in list(self.runtime.peers.values()):
+            peer.queue_state(snapshot)
+
+    def flight_action(self, packet, now):
+        world = self.runtime.world
+        kind, action_id = packet.get("type"), packet.get("actionId")
+        shape_ok = (isinstance(kind, str) and kind in ACTION_FIELDS
+                    and set(packet) == {"type", "runId", "actionId"} | ACTION_FIELDS[kind]
+                    and type(action_id) is int and 1 <= action_id < 2**31)
+        if kind == "grab":
+            shape_ok = shape_ok and isinstance(packet.get("item"), str) and 1 <= len(packet["item"]) <= 64
+        if kind == "give":
+            shape_ok = shape_ok and type(packet.get("target")) is int and packet["target"] > 0
+        if kind == "serve_passenger":
+            shape_ok = shape_ok and isinstance(packet.get("targetId"), str) and 1 <= len(packet["targetId"]) <= 64
+        if not shape_ok:
+            self.queue_event(world.result(packet, False, "BAD_PACKET", "动作格式或字段无效。"))
+            return
+        if packet.get("runId") != world.run_id:
+            self.queue_event(world.result(packet, False, "STALE_RUN", "航班已更新，请等待同步。"))
+            return
+        canonical = json.dumps(packet, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        if action_id in self.action_results:
+            original, result = self.action_results[action_id]
+            self.queue_event(result if canonical == original else world.result(packet, False, "ACTION_ID_REUSED", "动作序号不可用于不同操作。"))
+            return
+        if action_id <= self.last_action_id:
+            self.queue_event(world.result(packet, False, "ACTION_ID_OLD", "动作序号已过期。"))
+            return
+        while self.actions and now - self.actions[0] > 1:
+            self.actions.popleft()
+        if len(self.actions) >= 6:
+            self.queue_event(world.result(packet, False, "RATE_LIMITED", "操作太快，请稍等。"))
+            return
+        self.actions.append(now)
+        result = world.action(self.user.pk, packet)
+        self.last_action_id = action_id
+        self.action_results[action_id] = (canonical, result)
+        if len(self.action_results) > 128:
+            self.action_results.popitem(last=False)
+        self.queue_event(result)
+        snapshot = world.snapshot()
         for peer in list(self.runtime.peers.values()):
             peer.queue_state(snapshot)
 

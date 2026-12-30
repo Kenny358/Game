@@ -1,0 +1,257 @@
+{
+  "roomCode": "FLT2",
+  "hostId": "p1",
+  "boarding": {
+    "runId": 1,
+    "hostId": "p1",
+    "phase": "boarding",
+    "flight": {
+      "pilotId": null,
+      "paused": false,
+      "pauseReason": null,
+      "doorOpen": true,
+      "speedKmh": 0,
+      "altitudeM": 0,
+      "distanceRemainingKm": 12.0,
+      "hull": 100,
+      "autopilot": false,
+      "gearDown": true,
+      "servedCount": 0,
+      "targetServeCount": 2,
+      "elapsedSec": 0,
+      "warning": "",
+      "report": null
+    },
+    "microwave": { "state": "idle", "timer": 0 },
+    "players": [
+      { "id": "p1", "name": "机长A", "piloting": false, "held": null, "connected": true },
+      { "id": "p2", "name": "空乘B", "piloting": false, "held": null, "connected": true }
+    ],
+    "items": [
+      { "id": "meal_1", "kind": "frozen_meal", "name": "冷冻航空餐", "owner": null },
+      { "id": "meal_2", "kind": "frozen_meal", "name": "冷冻航空餐", "owner": null }
+    ],
+    "passengers": [
+      { "id": "pax_1a", "seatLabel": "1A", "need": null },
+      { "id": "pax_2d", "seatLabel": "2D", "need": null }
+    ]
+  },
+  "cruise": {
+    "runId": 1,
+    "hostId": "p1",
+    "phase": "cruise",
+    "flight": {
+      "pilotId": "p1",
+      "paused": false,
+      "pauseReason": null,
+      "doorOpen": false,
+      "speedKmh": 310,
+      "altitudeM": 1200,
+      "distanceRemainingKm": 7.4,
+      "hull": 100,
+      "autopilot": true,
+      "gearDown": false,
+      "servedCount": 1,
+      "targetServeCount": 2,
+      "elapsedSec": 62,
+      "warning": "",
+      "report": null
+    },
+    "microwave": { "state": "cooking", "timer": 3.0 },
+    "players": [
+      { "id": "p1", "name": "机长A", "piloting": true, "held": null, "connected": true },
+      { "id": "p2", "name": "空乘B", "piloting": false, "held": "meal_1", "connected": true }
+    ],
+    "items": [
+      { "id": "meal_1", "kind": "hot_meal", "name": "热航空餐", "owner": "p2" },
+      { "id": "meal_2", "kind": "frozen_meal", "name": "冷冻航空餐", "owner": "microwave" }
+    ],
+    "passengers": [
+      { "id": "pax_1a", "seatLabel": "1A", "need": { "kind": "hot_meal", "label": "热航空餐" } },
+      { "id": "pax_2d", "seatLabel": "2D", "need": null }
+    ]
+  },
+  "paused_ap_takeover": {
+    "runId": 1,
+    "hostId": "p1",
+    "phase": "approach",
+    "flight": {
+      "pilotId": null,
+      "paused": true,
+      "pauseReason": "awaiting_pilot",
+      "doorOpen": false,
+      "speedKmh": 270,
+      "altitudeM": 850,
+      "distanceRemainingKm": 4.0,
+      "hull": 100,
+      "autopilot": false,
+      "gearDown": false,
+      "servedCount": 1,
+      "targetServeCount": 2,
+      "elapsedSec": 104,
+      "warning": "",
+      "report": null
+    },
+    "microwave": { "state": "ready", "timer": 7.0 },
+    "players": [
+      { "id": "p1", "name": "机长A", "piloting": false, "held": null, "connected": true },
+      { "id": "p2", "name": "空乘B", "piloting": false, "held": null, "connected": true }
+    ],
+    "items": [
+      { "id": "meal_2", "kind": "hot_meal", "name": "热航空餐", "owner": "microwave" }
+    ],
+    "passengers": [
+      { "id": "pax_1a", "seatLabel": "1A", "need": null },
+      { "id": "pax_2d", "seatLabel": "2D", "need": { "kind": "hot_meal", "label": "热航空餐" } }
+    ]
+  },
+  "paused_pilot_disconnect": {
+    "runId": 1,
+    "hostId": "p1",
+    "phase": "cruise",
+    "flight": {
+      "pilotId": "p1",
+      "paused": true,
+      "pauseReason": "pilot_disconnected",
+      "doorOpen": false,
+      "speedKmh": 295,
+      "altitudeM": 1100,
+      "distanceRemainingKm": 6.2,
+      "hull": 100,
+      "autopilot": false,
+      "gearDown": false,
+      "servedCount": 1,
+      "targetServeCount": 2,
+      "elapsedSec": 75,
+      "warning": "",
+      "report": null
+    },
+    "microwave": { "state": "idle", "timer": 0 },
+    "players": [
+      { "id": "p1", "name": "机长A", "piloting": true, "held": null, "connected": false },
+      { "id": "p2", "name": "空乘B", "piloting": false, "held": null, "connected": true }
+    ],
+    "items": [],
+    "passengers": []
+  },
+  "rollout": {
+    "runId": 1,
+    "hostId": "p1",
+    "phase": "rollout",
+    "flight": {
+      "pilotId": "p1",
+      "paused": false,
+      "pauseReason": null,
+      "doorOpen": false,
+      "speedKmh": 120,
+      "altitudeM": 0,
+      "distanceRemainingKm": 0.0,
+      "runwayPosM": 380,
+      "runwayLengthM": 920,
+      "brakeZoneStartM": 110,
+      "brakeZoneEndM": 773,
+      "hull": 98,
+      "autopilot": false,
+      "gearDown": true,
+      "servedCount": 2,
+      "targetServeCount": 2,
+      "elapsedSec": 152,
+      "warning": "",
+      "report": null
+    },
+    "microwave": { "state": "idle", "timer": 0 },
+    "players": [
+      { "id": "p1", "name": "机长A", "piloting": true, "held": null, "connected": true },
+      { "id": "p2", "name": "空乘B", "piloting": false, "held": null, "connected": true }
+    ],
+    "items": [],
+    "passengers": []
+  },
+  "debrief_success_s": {
+    "runId": 1,
+    "hostId": "p1",
+    "phase": "debrief",
+    "flight": {
+      "pilotId": null,
+      "paused": false,
+      "pauseReason": null,
+      "speedKmh": 0,
+      "altitudeM": 0,
+      "distanceRemainingKm": 0.0,
+      "hull": 98,
+      "autopilot": false,
+      "gearDown": true,
+      "servedCount": 2,
+      "targetServeCount": 2,
+      "elapsedSec": 164,
+      "report": {
+        "grade": "S",
+        "outcome": "runway",
+        "bellyLanding": false,
+        "servedCount": 2,
+        "targetServeCount": 2,
+        "hull": 98,
+        "elapsedSec": 164
+      }
+    },
+    "microwave": { "state": "idle", "timer": 0 },
+    "players": [
+      { "id": "p1", "name": "机长A", "piloting": false, "held": null, "connected": true },
+      { "id": "p2", "name": "空乘B", "piloting": false, "held": null, "connected": true }
+    ],
+    "items": [],
+    "passengers": []
+  },
+  "debrief_failure_overrun": {
+    "runId": 1,
+    "hostId": "p1",
+    "phase": "debrief",
+    "flight": {
+      "pilotId": null,
+      "paused": false,
+      "pauseReason": null,
+      "speedKmh": 48,
+      "altitudeM": 0,
+      "distanceRemainingKm": 0.0,
+      "hull": 40,
+      "autopilot": false,
+      "gearDown": true,
+      "servedCount": 1,
+      "targetServeCount": 2,
+      "elapsedSec": 170,
+      "report": {
+        "grade": "F",
+        "outcome": "overrun",
+        "bellyLanding": false,
+        "servedCount": 1,
+        "targetServeCount": 2,
+        "hull": 40,
+        "elapsedSec": 170
+      }
+    },
+    "microwave": { "state": "idle", "timer": 0 },
+    "players": [
+      { "id": "p1", "name": "机长A", "piloting": false, "held": null, "connected": true },
+      { "id": "p2", "name": "空乘B", "piloting": false, "held": null, "connected": true }
+    ],
+    "items": [],
+    "passengers": []
+  },
+  "debrief_missing_fields": {
+    "runId": 1,
+    "hostId": "p1",
+    "phase": "debrief",
+    "flight": {
+      "pilotId": null,
+      "paused": false,
+      "pauseReason": null,
+      "report": {}
+    },
+    "microwave": { "state": "idle", "timer": 0 },
+    "players": [
+      { "id": "p1", "name": "机长A", "piloting": false, "held": null, "connected": true }
+    ],
+    "items": [],
+    "passengers": []
+  }
+}

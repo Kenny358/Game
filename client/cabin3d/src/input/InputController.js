@@ -1,14 +1,19 @@
 /**
  * Clean first-person keyboard & mouse controller.
  * Supports Pointer Lock AND click-drag look fallback so it works smoothly on macOS trackpads too.
- * Supports mode switching ("local" | "cloud-training") so unsupported flight/gag keys
- * are cleanly ignored in V1 cloud training mode.
+ *
+ * Supports three explicit modes:
+ * - "local" (default): Full standalone flight & cabin chaos controls.
+ * - "cloud-training": V1 multiplayer training (walk, look, grab/drop/give, help only).
+ * - "cloud-flight": V2 minimal short-flight multiplayer (walk, look, grab/drop/give,
+ *   pilot axes + brake, AP [P], Gear [L]; disables Boost, Slap [R], Throw charge,
+ *   Flaps [F], PA [B], and Crouch [C]; right-click drops cleanly).
  */
 
 export class InputController {
   constructor(canvas, callbacks) {
     this.canvas = canvas;
-    this.cb = callbacks;
+    this.cb = callbacks || {};
     this.keys = new Set();
     this.yaw = 0;
     this.pitch = -0.05;
@@ -20,40 +25,67 @@ export class InputController {
     this.throwCharging = false;
     this.throwStartMs = 0;
     this.enabled = false;
-    this.mode = "local"; // "local" | "cloud-training"
+    this.mode = "local"; // "local" | "cloud-training" | "cloud-flight"
+    this._listeners = [];
     this._bind();
   }
 
   setMode(mode) {
-    this.mode = mode === "cloud-training" ? "cloud-training" : "local";
-    if (this.mode === "cloud-training") {
+    if (mode === "cloud-training" || mode === "cloud-flight") {
+      this.mode = mode;
+    } else {
+      this.mode = "local";
+    }
+    if (this.mode !== "local") {
       this.throwCharging = false;
     }
   }
 
   setEnabled(flag) {
-    this.enabled = flag;
-    if (!flag) {
-      this.keys.clear();
-      this.dragging = false;
-      this.throwCharging = false;
-      if (document.pointerLockElement === this.canvas) {
+    this.enabled = Boolean(flag);
+    if (!this.enabled) {
+      this.resetAxes();
+      if (typeof document !== "undefined" && document.pointerLockElement === this.canvas) {
         document.exitPointerLock?.();
       }
     }
   }
 
+  /**
+   * Clears all held keys, drag state, and throw charge (called on blur, tab hide,
+   * disable, or runId reset so stale pilot throttle/pitch/roll/brake never linger).
+   */
+  resetAxes() {
+    this.keys.clear();
+    this.dragging = false;
+    this.throwCharging = false;
+  }
+
   getThrowCharge() {
-    if (this.mode === "cloud-training" || !this.throwCharging) return 0;
+    if (this.mode !== "local" || !this.throwCharging) return 0;
     const heldMs = performance.now() - this.throwStartMs;
     if (heldMs < 180) return 0;
     return Math.min(1, (heldMs - 180) / 820);
   }
 
+  _on(target, event, handler) {
+    if (!target || typeof target.addEventListener !== "function") return;
+    target.addEventListener(event, handler);
+    this._listeners.push({ target, event, handler });
+  }
+
+  dispose() {
+    this.resetAxes();
+    for (const { target, event, handler } of this._listeners) {
+      target.removeEventListener?.(event, handler);
+    }
+    this._listeners = [];
+  }
+
   _bind() {
-    window.addEventListener("keydown", (e) => {
+    this._on(window, "keydown", (e) => {
       if (!this.enabled) return;
-      if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
+      if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault?.();
       if (e.repeat) return;
       this.keys.add(e.code);
 
@@ -65,7 +97,11 @@ export class InputController {
         this.cb.onDrop?.();
       } else if (e.code === "KeyH") {
         this.cb.onToggleHelp?.();
-      } else if (this.mode !== "cloud-training") {
+      } else if (this.mode === "cloud-flight") {
+        // V2 whitelist: only AP (P) and Gear (L); Slap (R), Flaps (F), PA (B) disabled
+        if (e.code === "KeyP") this.cb.onAutopilot?.();
+        else if (e.code === "KeyL") this.cb.onGear?.();
+      } else if (this.mode === "local") {
         if (e.code === "KeyR") this.cb.onSlap?.();
         else if (e.code === "KeyP") this.cb.onAutopilot?.();
         else if (e.code === "KeyL") this.cb.onGear?.();
@@ -74,24 +110,28 @@ export class InputController {
       }
     });
 
-    window.addEventListener("keyup", (e) => {
+    this._on(window, "keyup", (e) => {
       this.keys.delete(e.code);
     });
 
-    window.addEventListener("blur", () => {
-      this.keys.clear();
-      this.dragging = false;
-      this.throwCharging = false;
+    this._on(window, "blur", () => {
+      this.resetAxes();
     });
 
-    document.addEventListener("pointerlockchange", () => {
+    this._on(document, "visibilitychange", () => {
+      if (document.hidden) {
+        this.resetAxes();
+      }
+    });
+
+    this._on(document, "pointerlockchange", () => {
       this.locked = document.pointerLockElement === this.canvas;
       this.cb.onLockChange?.(this.locked);
     });
 
-    this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    this._on(this.canvas, "contextmenu", (e) => e.preventDefault?.());
 
-    this.canvas.addEventListener("mousedown", (e) => {
+    this._on(this.canvas, "mousedown", (e) => {
       if (!this.enabled) return;
       this.cb.onUserGesture?.();
       if (e.button === 0) {
@@ -111,8 +151,8 @@ export class InputController {
           this.cb.onPrimaryUse?.();
         }
       } else if (e.button === 2) {
-        if (this.mode === "cloud-training") {
-          // In V1 cloud training, right-click cleanly drops item (no throw charge)
+        if (this.mode === "cloud-training" || this.mode === "cloud-flight") {
+          // In V1 cloud-training & V2 cloud-flight, right-click cleanly drops item (no throw charge)
           this.cb.onDrop?.();
         } else {
           this.throwCharging = true;
@@ -121,13 +161,13 @@ export class InputController {
       }
     });
 
-    window.addEventListener("mouseup", (e) => {
+    this._on(window, "mouseup", (e) => {
       if (e.button === 0) this.dragging = false;
       if (e.button === 2 && this.throwCharging) {
         const heldMs = performance.now() - this.throwStartMs;
         const charge = this.getThrowCharge();
         this.throwCharging = false;
-        if (this.mode === "cloud-training") return;
+        if (this.mode !== "local") return;
         if (heldMs < 180) {
           this.cb.onDrop?.();
         } else {
@@ -136,7 +176,7 @@ export class InputController {
       }
     });
 
-    window.addEventListener("mousemove", (e) => {
+    this._on(window, "mousemove", (e) => {
       if (!this.enabled) return;
       if (this.locked) {
         this.yaw -= e.movementX * 0.0023;
@@ -177,9 +217,41 @@ export class InputController {
 
     const shift = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") ? 1 : 0;
     const ctrl = this.keys.has("ControlLeft") || this.keys.has("ControlRight") ? 1 : 0;
-    const crouch = this.keys.has("KeyC");
     const space = this.keys.has("Space");
 
+    if (this.mode === "cloud-flight") {
+      if (isPiloting) {
+        return {
+          seq: this.seq,
+          yaw: this.yaw,
+          pitch: this.pitch,
+          forward: 0,
+          strafe: 0,
+          crouching: false,
+          pilotThrottle: shift - ctrl,
+          pilotPitch: s - w,
+          pilotRoll: d - a,
+          pilotBoost: false, // Boost disabled in V2 cloud-flight
+          pilotBrake: Boolean(ctrl || space),
+        };
+      }
+      return {
+        seq: this.seq,
+        yaw: this.yaw,
+        pitch: this.pitch,
+        forward: w - s,
+        strafe: d - a,
+        crouching: false,
+        pilotThrottle: 0,
+        pilotPitch: 0,
+        pilotRoll: 0,
+        pilotBoost: false,
+        pilotBrake: false,
+      };
+    }
+
+    // "local" mode
+    const crouch = this.keys.has("KeyC");
     if (isPiloting) {
       return {
         seq: this.seq,

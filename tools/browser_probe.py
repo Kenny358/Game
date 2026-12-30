@@ -22,6 +22,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--assets", type=Path, required=True)
 parser.add_argument("--directory", type=Path, required=True)
 parser.add_argument("--port", type=int, default=8091)
+parser.add_argument("--game", choices=("flight", "flight_mvp"), default="flight")
 parser.add_argument("--deployed-static", action="store_true", help="Use collected static files and WhiteNoise, as the deployment does.")
 parser.add_argument("--ticket-delay-ms", type=int, default=0, help="Local startup experiment only.")
 parser.add_argument("--asset-delay-ms", type=int, default=0, help="Delay the large app bundle in local startup experiments.")
@@ -70,7 +71,7 @@ for name in ("patcha", "patchb"):
     account.must_change_password = False
     account.save()
     accounts.append(account)
-room = Room.objects.create(host=accounts[0], state="briefing")
+room = Room.objects.create(host=accounts[0], state="briefing", game=args.game)
 for account in accounts:
     Membership.objects.filter(user=account).delete()
     Membership.objects.create(user=account, room=room, ready=True)
@@ -172,7 +173,7 @@ async def application(scope, receive, send):
         encoded = json.dumps(report, indent=2) + "\n"
         (directory / f"{prefix}-{report['self']}.json").write_text(encoded)
         # Keep completed evidence even if a browser later reloads the same actor.
-        if report.get("stage") in {"自动验收完成", "5次退出重进完成", "布局验收完成"}:
+        if report.get("stage") in {"自动验收完成", "5次退出重进完成", "布局验收完成", "V2浏览器驾驶完成"}:
             (directory / f"accepted-{prefix}-{report['self']}.json").write_text(encoded)
         if report.get("cycles") == 20 and report.get("stage") == "20轮交互完成":
             (directory / f"accepted-cycles-{report['self']}.json").write_text(encoded)

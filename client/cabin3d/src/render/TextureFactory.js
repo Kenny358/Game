@@ -435,8 +435,8 @@ export function drawCockpitScreen(screenObj, flight) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  const offPx = Math.max(-90, Math.min(90, flight.headingOffsetKm * 18));
-  ctx.fillStyle = Math.abs(flight.headingOffsetKm) > 2.2 ? "#ef4444" : "#38bdf8";
+  const offPx = Math.max(-90, Math.min(90, (Number.isFinite(flight.lateralOffsetM) ? flight.lateralOffsetM / 25 * 90 : flight.headingOffsetKm * 18)));
+  ctx.fillStyle = (Number.isFinite(flight.lateralOffsetM) ? Math.abs(flight.lateralOffsetM) > 25 : Math.abs(flight.headingOffsetKm) > 2.2) ? "#ef4444" : "#38bdf8";
   ctx.beginPath();
   ctx.moveTo(377 + offPx, 95);
   ctx.lineTo(366 + offPx, 118);

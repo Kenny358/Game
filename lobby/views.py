@@ -1,3 +1,4 @@
+from django.conf import settings
 import re
 
 from django.contrib import messages
@@ -14,6 +15,13 @@ from django.views.decorators.http import require_GET, require_POST, require_http
 from .forms import PilotLoginForm, PilotPasswordForm
 from .models import Membership, Room, RoomBan, room_code
 from .services import current_seat, limited, mutation, room_snapshot
+from cabin.protocol import game_spec
+
+
+def invalidate_cabin(room_id):
+    from django.db import transaction
+    from cabin.realtime import invalidate_room
+    transaction.on_commit(lambda: invalidate_room(room_id))
 
 
 def safe_next(request):
@@ -73,12 +81,17 @@ def home(request):
         seat = current_seat(request.user)
     if seat:
         return redirect("room", room_id=seat.room_id)
-    return render(request, "lobby/home.html")
+    return render(request, "lobby/home.html", {"flight_v2_enabled": settings.HUB_FLIGHT_V2_ENABLED})
 
 
 @login_required
 @require_POST
 def create_room(request):
+    game = request.POST.get("game", "flight")
+    try:
+        game_spec(game)
+    except ValueError:
+        return HttpResponse("该房间类型尚未开放。", status=400)
     with mutation():
         if limited(request.user.pk, "create", 5, 300):
             return HttpResponse("创建过于频繁，请稍后重试。", status=429)
@@ -90,7 +103,7 @@ def create_room(request):
             try:
                 from django.db import transaction
                 with transaction.atomic():
-                    room = Room.objects.create(host=request.user)
+                    room = Room.objects.create(host=request.user, game=game)
                 break
             except IntegrityError:
                 if attempt == 4:
@@ -167,6 +180,7 @@ def room_action(request, room_id, action):
                 seat.last_seen = timezone.now()
                 seat.save(update_fields=["ready", "last_seen"])
         elif action == "leave":
+            invalidate_cabin(room.pk)
             seat.delete()
             remaining = room.seats.order_by("joined_at", "pk").first()
             if not remaining:
@@ -193,6 +207,7 @@ def room_action(request, room_id, action):
                 else:
                     return HttpResponse("暂时无法更新邀请码。", status=503)
             elif action == "kick":
+                invalidate_cabin(room.pk)
                 target = request.POST.get("target", "")
                 if not target.isdecimal() or len(target) > 10 or int(target) == request.user.pk:
                     return HttpResponse("无效操作。", status=400)
@@ -209,6 +224,7 @@ def room_action(request, room_id, action):
                 else:
                     room.state, room.locked = "briefing", True
             elif action == "back":
+                invalidate_cabin(room.pk)
                 room.state = "waiting"
                 room.seats.update(ready=False)
             else:

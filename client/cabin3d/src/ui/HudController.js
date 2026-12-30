@@ -1,11 +1,13 @@
 /**
  * Safe DOM HUD Controller (uses textContent / structured element creation — zero raw HTML injection).
  *
- * Supports two explicit modes:
+ * Supports three explicit modes:
  * - "local" (default): Full standalone flight & cabin chaos HUD.
  * - "cloud-training": V1 multiplayer training HUD (room, connection, real RTT, online count,
  *   held item, grab/drop/give controls & authoritative server feedback; hides unsupported
  *   flight, quota, route, hazard, slap, and throw UI/copy).
+ * - "cloud-flight": V2 minimal short-flight multiplayer HUD (1 route, 1 cockpit, hot-meal co-op,
+ *   debrief + restart_flight).
  *
  * All DOM accesses are null-safe so simplified Django templates never throw on omitted elements.
  */
@@ -32,6 +34,9 @@ export class HudController {
   constructor(callbacks = {}) {
     this.cb = callbacks;
     this.el = {
+      topBar: document.querySelector?.(".top-bar") ?? null,
+      bottomDock: document.querySelector?.(".bottom-dock") ?? null,
+      crosshair: document.querySelector?.(".crosshair") ?? null,
       quotaText: document.getElementById("quota-text"),
       netStatus: document.getElementById("net-status"),
       speed: document.getElementById("m-speed"),
@@ -64,6 +69,7 @@ export class HudController {
       helpTitle: document.getElementById("help-title"),
       helpLocalBody: document.getElementById("help-local-body"),
       helpTrainingBody: document.getElementById("help-training-body"),
+      helpCloudFlightBody: document.getElementById("help-cloud-flight-body"),
       qualityBtn: document.getElementById("quality-btn"),
       muteBtn: document.getElementById("mute-btn"),
       helpBtn: document.getElementById("help-btn"),
@@ -72,6 +78,7 @@ export class HudController {
 
     this.mode = "local";
     this.roomCode = "";
+    this.isHost = false;
     this.isOnline = true;
     this.netStatusLabel = "";
     this.lastLatencyMs = null;
@@ -80,10 +87,22 @@ export class HudController {
     this.lastPhase = null;
     this.lastRouteKey = "";
     this.lastTrainingPanelKey = "";
+    this.lastCloudFlightPanelKey = "";
+    this.lastDebriefKey = "";
     this.muted = false;
     this.quality = readSavedQuality();
+    this._layoutObserver = null;
+    this._onWindowResize = () => this._syncHudLayoutOffsets();
 
-    this.el.continueBtn?.addEventListener("click", () => this.cb.onContinueDebrief?.());
+    this.el.continueBtn?.addEventListener("click", () => {
+      if (this.mode === "cloud-flight") {
+        if (this.isHost && this.isOnline) {
+          this.cb.onRestartFlight?.();
+        }
+      } else {
+        this.cb.onContinueDebrief?.();
+      }
+    });
     this.el.muteBtn?.addEventListener("click", () => {
       this.muted = !this.muted;
       if (this.el.muteBtn) this.el.muteBtn.textContent = this.muted ? "🔇 静音" : "🔊 音效";
@@ -95,46 +114,104 @@ export class HudController {
     this.el.helpBtn?.addEventListener("click", () => this.toggleHelp());
     this.el.closeHelpBtn?.addEventListener("click", () => this.toggleHelp(false));
 
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("resize", this._onWindowResize);
+    }
+    if (typeof ResizeObserver === "function") {
+      this._layoutObserver = new ResizeObserver(() => this._syncHudLayoutOffsets());
+      if (this.el.topBar) this._layoutObserver.observe(this.el.topBar);
+      if (this.el.bottomDock) this._layoutObserver.observe(this.el.bottomDock);
+    }
+
     this._syncQualityUi();
     this.setMode("local");
   }
 
+  _syncHudLayoutOffsets() {
+    const rootStyle = document?.documentElement?.style;
+    if (!rootStyle || typeof rootStyle.setProperty !== "function") return;
+
+    const topRect = this.el.topBar?.getBoundingClientRect?.();
+    if (topRect && Number.isFinite(topRect.bottom) && topRect.height > 0) {
+      rootStyle.setProperty("--hud-top-offset", `${Math.ceil(topRect.bottom + 8)}px`);
+    }
+
+    const bottomRect = this.el.bottomDock?.getBoundingClientRect?.();
+    if (bottomRect && Number.isFinite(bottomRect.height) && bottomRect.height > 0) {
+      rootStyle.setProperty("--hud-bottom-offset", `${Math.ceil(bottomRect.height + 24)}px`);
+    }
+  }
+
+  dispose() {
+    if (this.toastTimer) {
+      clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+    if (this._layoutObserver) {
+      this._layoutObserver.disconnect();
+      this._layoutObserver = null;
+    }
+    if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+      window.removeEventListener("resize", this._onWindowResize);
+    }
+  }
+
   /**
-   * Switches HUD between "local" (full standalone game) and "cloud-training" (V1 multiplayer).
-   * GPT can call `hud.setMode("cloud-training", { roomCode: cabinCfg.code })` at startup.
+   * Switches HUD between "local" (full standalone game), "cloud-training" (V1 multiplayer),
+   * and "cloud-flight" (V2 short-flight multiplayer: 1 route, 1 cockpit, hot-meal co-op, 1 debrief).
    */
   setMode(mode, meta = {}) {
-    this.mode = mode === "cloud-training" ? "cloud-training" : "local";
+    if (mode === "cloud-training" || mode === "cloud-flight") this.mode = mode;
+    else this.mode = "local";
     if (meta.roomCode) this.roomCode = String(meta.roomCode);
+    if (typeof meta.isHost === "boolean") this.isHost = meta.isHost;
     this.lastTrainingPanelKey = "";
+    this.lastCloudFlightPanelKey = "";
+    this.lastDebriefKey = "";
+    this.lastPhase = null;
+    if (this.el.continueBtn) this.el.continueBtn.disabled = false;
 
     if (document.body) {
       document.body.dataset.hudMode = this.mode;
     }
 
     const isTraining = this.mode === "cloud-training";
-    if (this.el.briefingOverlay && isTraining) this.el.briefingOverlay.classList.add("hidden");
+    const isCloudFlight = this.mode === "cloud-flight";
+    const isCloud = isTraining || isCloudFlight;
+
+    if (this.el.briefingOverlay && isCloud) this.el.briefingOverlay.classList.add("hidden");
     if (this.el.debriefOverlay && isTraining) this.el.debriefOverlay.classList.add("hidden");
-    if (this.el.throwBar && isTraining) this.el.throwBar.classList.add("hidden");
+    if (this.el.throwBar && isCloud) this.el.throwBar.classList.add("hidden");
 
     if (this.el.sidePanelTitle) {
-      this.el.sidePanelTitle.textContent = isTraining ? "👥 在线机组与交互指引" : "📋 客舱实时突发清单";
+      this.el.sidePanelTitle.textContent = isTraining
+        ? "👥 在线机组与交互指引"
+        : isCloudFlight
+          ? "✈️ 短途航班目标与机组"
+          : "📋 客舱实时突发清单";
     }
     if (this.el.helpTitle) {
-      this.el.helpTitle.textContent = isTraining ? "📖 云端训练操作说明 (V1)" : "📖 机组操作与彩蛋手册";
+      this.el.helpTitle.textContent = isTraining
+        ? "📖 云端训练操作说明 (V1)"
+        : isCloudFlight
+          ? "📖 云端短途航班说明 (V2)"
+          : "📖 机组操作与彩蛋手册";
     }
-    this.el.helpLocalBody?.classList.toggle("hidden", isTraining);
+    this.el.helpLocalBody?.classList.toggle("hidden", isCloud);
     this.el.helpTrainingBody?.classList.toggle("hidden", !isTraining);
+    this.el.helpCloudFlightBody?.classList.toggle("hidden", !isCloudFlight);
 
-    if (isTraining) {
+    if (isCloud) {
       this.isOnline = false;
       if (this.el.trRoom) this.el.trRoom.textContent = this.roomCode || "--";
       if (this.el.quotaText) {
-        this.el.quotaText.textContent = this.roomCode
-          ? `云端联机训练 · 房间 ${this.roomCode}`
-          : "云端联机训练 · V1 多人机舱";
+        this.el.quotaText.textContent = isCloudFlight
+          ? (this.roomCode ? `云端短途航班 V2 · 房间 ${this.roomCode}` : "云端短途航班 · V2")
+          : (this.roomCode ? `云端联机训练 · 房间 ${this.roomCode}` : "云端联机训练 · V1 多人机舱");
       }
     }
+
+    this._syncHudLayoutOffsets();
   }
 
   setQuality(level) {
@@ -172,8 +249,8 @@ export class HudController {
       this.el.netStatus.textContent = `${this.netStatusLabel}${lat}`;
     }
 
-    if (this.mode === "cloud-training") {
-      if (this.el.trRtt) {
+    if (this.mode === "cloud-training" || this.mode === "cloud-flight") {
+      if (this.mode === "cloud-training" && this.el.trRtt) {
         if (!this.isOnline) {
           this.el.trRtt.textContent = "已断开";
           this.el.trRtt.className = "danger";
@@ -202,7 +279,7 @@ export class HudController {
    */
   showActionResult(result) {
     if (!result || !result.message) return;
-    if (this.mode === "cloud-training" && !this.isOnline) {
+    if ((this.mode === "cloud-training" || this.mode === "cloud-flight") && !this.isOnline) {
       this.showToast("当前已离线，操作未送达服务端", "err");
       return;
     }
@@ -224,11 +301,307 @@ export class HudController {
 
   update(snapshot, selfId, hint, throwCharge) {
     if (!snapshot) return;
+    const isCloud = this.mode === "cloud-training" || this.mode === "cloud-flight";
+    const locked = Boolean(
+      hint &&
+        hint.type &&
+        hint.type !== "hint" &&
+        (!isCloud || this.isOnline) &&
+        snapshot.phase !== "briefing" &&
+        snapshot.phase !== "debrief"
+    );
+    this.el.crosshair?.classList?.toggle("locked", locked);
     if (this.mode === "cloud-training") {
       this._updateCloudTraining(snapshot, selfId, hint);
       return;
     }
+    if (this.mode === "cloud-flight") {
+      this._updateCloudFlight(snapshot, selfId, hint);
+      return;
+    }
     this._updateLocal(snapshot, selfId, hint, throwCharge);
+  }
+
+  _formatPauseReason(reason) {
+    const map = {
+      pilot_unresponsive: "驾驶输入中断，航班已暂停；回到画面恢复操控",
+      pilot_disconnected: "驾驶员已断线（10s 宽限期内保留席位，等待重连或接管）",
+      awaiting_pilot: "已进入 4km 进近接管点，驾驶席为空（请尽快入座接管）",
+      empty_cabin: "全员离线，航班推进已暂停",
+    };
+    return map[reason] || (reason ? String(reason) : "航班推进已暂停，等待驾驶员接管");
+  }
+
+  _updateCloudFlight(snapshot, selfId, hint) {
+    const f = snapshot.flight || {};
+    const players = snapshot.players || [];
+    const items = snapshot.items || [];
+    const selfPlayer = players.find((p) => p.id === selfId);
+    const onlinePlayers = players.filter((p) => p.connected !== false);
+
+    if (snapshot.hostId !== undefined && snapshot.hostId !== null) {
+      this.isHost = snapshot.hostId === selfId;
+    } else if (typeof selfPlayer?.isHost === "boolean") {
+      this.isHost = selfPlayer.isHost;
+    }
+
+    const lat = this.lastLatencyMs !== null ? ` · ${this.lastLatencyMs}ms` : "";
+    if (this.el.quotaText) {
+      const roomPart = this.roomCode ? `房间 ${this.roomCode}` : "短途联机 V2";
+      const pausedPart = f.paused ? " · ⏸ 暂停" : "";
+      this.el.quotaText.textContent = `${roomPart} · ${onlinePlayers.length} 人在线${lat}${pausedPart}`;
+    }
+    if (this.el.speed) this.el.speed.textContent = `${Math.round(f.speedKmh || 0)} km/h`;
+    if (this.el.alt) this.el.alt.textContent = `${Math.round(f.altitudeM || 0)} m`;
+    if (this.el.dist) {
+      this.el.dist.textContent = Number.isFinite(f.distanceRemainingKm)
+        ? `${Number(f.distanceRemainingKm).toFixed(1)} km`
+        : "--";
+    }
+    if (this.el.hull) {
+      const hullVal = Number.isFinite(f.hull) ? Math.round(f.hull) : null;
+      this.el.hull.textContent = hullVal !== null ? `${hullVal}%` : "--";
+      this.el.hull.className = hullVal === null ? "" : hullVal < 45 ? "danger" : hullVal < 75 ? "warn" : "ok";
+    }
+    if (this.el.ap) {
+      this.el.ap.textContent = f.autopilot ? "ON" : "OFF";
+      this.el.ap.className = f.autopilot ? "ok" : "warn";
+    }
+    if (this.el.gear) {
+      this.el.gear.textContent = f.gearDown ? "放下" : "收起";
+      this.el.gear.className = f.gearDown ? "warn" : "ok";
+    }
+
+    const heldObj = selfPlayer?.held ? items.find((it) => it.id === selfPlayer.held) : null;
+    if (this.el.heldItem) {
+      if (!this.isOnline) {
+        this.el.heldItem.textContent = "连接已断开（操作已暂停，请刷新或重连）";
+      } else if (selfPlayer?.piloting) {
+        this.el.heldItem.textContent = "正在驾驶 · 低头准星点按 GEAR / AUTO · [Shift/Ctrl] 油门刹车 · 巡航 AP 开启后 [E] 离座";
+      } else if (heldObj) {
+        this.el.heldItem.textContent = `${heldObj.name}  ·  [Q/右键] 放下  ·  [G] 面向空手队友递交`;
+      } else {
+        this.el.heldItem.textContent = "双手空空（准星对准物品/舱门/驾驶位按 [E]）";
+      }
+    }
+
+    this.el.throwBar?.classList.add("hidden");
+    this.el.briefingOverlay?.classList.add("hidden");
+
+    if (this.el.prompt) {
+      if (this.isOnline && hint && hint.label && snapshot.phase !== "debrief") {
+        this.el.prompt.textContent = hint.label;
+        this.el.prompt.classList.remove("hidden");
+      } else {
+        this.el.prompt.classList.add("hidden");
+      }
+    }
+
+    if (this.el.warningBanner) {
+      const warnings = [];
+      if (!this.isOnline) {
+        warnings.push(`⚠ 云端连接已断开：${this.netStatusLabel || "连接中断"}（请刷新或重连）`);
+      } else if (f.paused) {
+        warnings.push(`⏸ 航班已暂停：${this._formatPauseReason(f.pauseReason)}`);
+      } else if (snapshot.phase === "rollout") {
+        const inGreen = (f.runwayPosM || 0) >= (f.brakeZoneStartM || 110) && (f.runwayPosM || 0) <= (f.brakeZoneEndM || 773);
+        const remM = Math.max(0, Math.round((f.runwayLengthM || 920) - (f.runwayPosM || 0)));
+        warnings.push(`🛑 跑道刹车！按住 [Ctrl / Space] | ${inGreen ? "✅ 绿区内" : "冲向绿区"} | 距尽头 ${remM}m`);
+      } else if (snapshot.phase === "approach") {
+        warnings.push(`🛬 进近降落 | 起落架:${f.gearDown ? "✅已放" : "❌快放下!"} | 高度 ${Math.round(f.altitudeM || 0)}m | 横偏 ${Math.round(f.lateralOffsetM || 0)}m | W 压低 / S 拉起`);
+      }
+      if (this.isOnline && f.warning) {
+        const warning = { CLOSE_DOOR: "先关闭后登机门", STALL: "失速：增加油门并控制姿态", RETURN_TO_COCKPIT: "距跑道 6km，请回驾驶席准备接管", GO_AROUND: "已复飞，请重新对正进近", close_door: "先关闭后登机门", rotate: "速度足够，按 S 抬头起飞", return_to_cockpit: "距跑道 6km，请回驾驶席准备接管", take_over: "手动接管进近", gear: "按 L 放下起落架" };
+        warnings.push(`⚠ ${warning[f.warning] || f.warning}`);
+      }
+      if (warnings.length > 0 && snapshot.phase !== "debrief") {
+        this.el.warningBanner.textContent = warnings.join("  |  ");
+        this.el.warningBanner.classList.remove("hidden");
+      } else {
+        this.el.warningBanner.classList.add("hidden");
+      }
+    }
+
+    this._renderCloudFlightSidePanel(snapshot, onlinePlayers, items, selfId);
+
+    const showDebrief = snapshot.phase === "debrief";
+    this.el.debriefOverlay?.classList.toggle("hidden", !showDebrief);
+    if (showDebrief) {
+      const r = f.report || null;
+      const debriefKey = [
+        snapshot.runId ?? "",
+        this.isHost ? "1" : "0",
+        this.isOnline ? "1" : "0",
+        r?.grade ?? "",
+        r?.outcome ?? "",
+        r?.servedCount ?? "",
+      ].join("|");
+      if (debriefKey !== this.lastDebriefKey) {
+        this.lastDebriefKey = debriefKey;
+        this._renderCloudFlightDebrief(r, f);
+      }
+    } else {
+      this.lastDebriefKey = "";
+    }
+    this.lastPhase = snapshot.phase;
+  }
+
+  _renderCloudFlightSidePanel(snapshot, onlinePlayers, items, selfId) {
+    const list = this.el.taskList;
+    if (!list) return;
+
+    const f = snapshot.flight || {};
+    const mw = snapshot.microwave || { state: "idle", timer: 0 };
+    const passengers = snapshot.passengers || [];
+    const served = f.servedCount || 0;
+    const targetServe = f.targetServeCount ?? 0;
+    const meals = snapshot.capabilities?.meals === true && f.serviceEnabled === true;
+
+    const itemNameById = new Map();
+    for (const it of items) itemNameById.set(it.id, it.name);
+
+    const parts = [
+      this.isOnline ? "1" : "0",
+      snapshot.phase || "boarding",
+      f.doorOpen ? "1" : "0",
+      f.paused ? `P:${f.pauseReason || ""}` : "R",
+      f.gearDown ? "1" : "0",
+      `${served}/${targetServe}`,
+      `${mw.state}:${Math.ceil(mw.timer || 0)}`,
+      ...passengers.map((px) => `${px.id}:${px.need ? px.need.kind : ""}`),
+      ...onlinePlayers.map((p) => `${p.id}:${p.piloting ? 1 : 0}:${p.held || ""}`),
+    ];
+    const key = parts.join("|");
+    if (key === this.lastCloudFlightPanelKey) return;
+    this.lastCloudFlightPanelKey = key;
+
+    list.textContent = "";
+    const addRow = (left, right, urgent = false) => {
+      const div = document.createElement("div");
+      div.className = urgent ? "task-item urgent" : "task-item";
+      const s1 = document.createElement("span");
+      s1.textContent = left;
+      const s2 = document.createElement("strong");
+      s2.textContent = right;
+      div.append(s1, s2);
+      list.appendChild(div);
+    };
+
+    if (f.paused) {
+      addRow("⏸ 航班暂停等待接管", f.pauseReason === "pilot_disconnected" ? "驾驶员断线" : "驾驶席为空", true);
+    }
+
+    if (snapshot.phase === "boarding") {
+      addRow(f.doorOpen ? "🚪 关闭后登机门" : "✅ 登机门已锁", "准备起飞", Boolean(f.doorOpen));
+      addRow("✈️ 进驾驶舱 Shift 加速", "S 抬轮", false);
+    } else if (snapshot.phase === "takeoff") {
+      addRow("🛫 跑道滑跑爬升", "进入巡航", false);
+    } else if (snapshot.phase === "approach") {
+      addRow("🛬 对准跑道进近", f.gearDown ? "起落架✅" : "快放起落架!", !f.gearDown);
+    } else if (snapshot.phase === "rollout") {
+      addRow("🛑 按住 Ctrl/Space 刹车", "停在绿区", true);
+    }
+
+    if (meals) {
+    addRow("🍱 有限热餐协作", `${served} / ${targetServe}`, served < targetServe && snapshot.phase === "cruise");
+    if (mw.state === "cooking") {
+      addRow("⏱ 微波炉加热中", `${Math.max(0, Math.ceil(7 - (mw.timer || 0)))}s`, false);
+    } else if (mw.state === "ready") {
+      addRow("🔔 热餐已出炉", "快去取出!", true);
+    }
+
+    for (const pax of passengers) {
+      if (pax.need) {
+        addRow(`🍽 ${pax.seatLabel || pax.id} 点单`, pax.need.label || "热航空餐", true);
+      }
+    }
+
+    }
+
+    for (const p of onlinePlayers) {
+      const heldName = p.held ? itemNameById.get(p.held) || String(p.held) : null;
+      const tag = p.id === selfId ? `${p.name} (你)` : p.name;
+      const status = p.piloting ? "✈️ 驾驶中" : heldName ? `手持: ${heldName}` : "空手";
+      addRow(`🧑‍✈️ ${tag}`, status, false);
+    }
+  }
+
+  _renderCloudFlightDebrief(r, f) {
+    const box = this.el.receiptBox;
+    if (!box) return;
+    box.textContent = "";
+
+    const h2 = document.createElement("h2");
+    if (!r || !r.outcome) {
+      h2.textContent = "短途航班结算 · 等待权威结果";
+      box.appendChild(h2);
+      const pendingRow = document.createElement("div");
+      pendingRow.className = "receipt-row";
+      const s = document.createElement("span");
+      s.textContent = "尚未收到服务端完整结算数据（不默认判定成功）";
+      pendingRow.appendChild(s);
+      box.appendChild(pendingRow);
+    } else {
+      h2.textContent = `短途航班结算 · 评级 ${r.grade || "--"}`;
+      box.appendChild(h2);
+
+      const row = (label, val, cls = "") => {
+        const d = document.createElement("div");
+        d.className = cls === "total" ? "receipt-row total" : "receipt-row";
+        const s1 = document.createElement("span");
+        s1.textContent = label;
+        const s2 = document.createElement("span");
+        s2.textContent = val;
+        if (cls === "pos" || cls === "neg") s2.className = cls;
+        d.append(s1, s2);
+        box.appendChild(d);
+      };
+
+      const outcomeMap = {
+        runway: "安全停稳",
+        overrun: "冲出跑道",
+        crash: "坠机迫降",
+        water: "海上迫降",
+        timeout: "超出有效飞行时限",
+        missed_approach: "超过复飞次数上限",
+      };
+      const okLanding = r.outcome === "runway";
+      const hasSec = Number.isFinite(r.elapsedSec) || Number.isFinite(f?.elapsedSec);
+      const sec = hasSec ? Math.max(0, Math.round(r.elapsedSec ?? f.elapsedSec)) : null;
+      const timeStr = sec !== null ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : "--";
+
+      const gearLabel =
+        typeof r.bellyLanding === "boolean"
+          ? (r.bellyLanding ? "未放（机腹迫降）" : "正常放下")
+          : "--";
+      const gearCls = typeof r.bellyLanding === "boolean" ? (r.bellyLanding ? "neg" : "pos") : "";
+
+      const servedVal = Number.isFinite(r.servedCount) ? r.servedCount : (Number.isFinite(f?.servedCount) ? f.servedCount : null);
+      const targetVal = Number.isFinite(r.targetServeCount) ? r.targetServeCount : (Number.isFinite(f?.targetServeCount) ? f.targetServeCount : null);
+      const mealStr = servedVal !== null && targetVal !== null ? `${servedVal} / ${targetVal}` : "--";
+
+      const hullVal = Number.isFinite(r.hull) ? Math.round(r.hull) : (Number.isFinite(f?.hull) ? Math.round(f.hull) : null);
+
+      row("着陆结果", outcomeMap[r.outcome] || String(r.outcome), okLanding ? "pos" : "neg");
+      row("起落架状态", gearLabel, gearCls);
+      if (r.serviceEnabled === true && f?.serviceEnabled === true) row("热餐协作完成", mealStr, servedVal >= targetVal ? "pos" : "");
+      if (Number.isFinite(r.runwayPosM)) row("停稳位置", `${Math.round(r.runwayPosM)} m`);
+      row("剩余船体耐久", hullVal !== null ? `${hullVal}%` : "--");
+      row("本趟有效用时", timeStr, "total");
+    }
+
+    if (this.el.continueBtn) {
+      if (!this.isOnline) {
+        this.el.continueBtn.disabled = true;
+        this.el.continueBtn.textContent = "⚠ 已断开连接（请先重连）";
+      } else if (this.isHost) {
+        this.el.continueBtn.disabled = false;
+        this.el.continueBtn.textContent = "🔄 再来一趟 (返回登机)";
+      } else {
+        this.el.continueBtn.disabled = true;
+        this.el.continueBtn.textContent = "⏳ 等待房主再开一趟";
+      }
+    }
   }
 
   _updateCloudTraining(snapshot, selfId, hint) {

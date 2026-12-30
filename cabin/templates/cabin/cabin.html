@@ -8,9 +8,9 @@
   
   
 
-  <link rel="stylesheet" href="{% static 'lobby/cabin3d-style-08cccf3b03b6.css' %}">
-  <link rel="stylesheet" href="{% static 'lobby/cabin3d-shell-ee136d1ea8c1.css' %}">
-  <link id="cabin-app-module" rel="modulepreload" href="{% static 'lobby/cabin3d-app-1a7979955f56.js' %}">
+  <link rel="stylesheet" href="{% static 'lobby/cabin3d-style-1e7c459e8a98.css' %}">
+  <link rel="stylesheet" href="{% static 'lobby/cabin3d-shell-8c8e9e7457af.css' %}">
+  <link id="cabin-app-module" rel="modulepreload" href="{% static 'lobby/cabin3d-app-a418409da637.js' %}">
   <script id="cabin-launcher" type="module" src="{% static 'lobby/cabin3d-start-5cd52443d84e.js' %}"></script>
 </head>
 <body data-hud-mode="local">
@@ -31,7 +31,7 @@
         <div class="metric"><span>高度</span><strong id="m-alt">0 m</strong></div>
         <div class="metric"><span>剩余航程</span><strong id="m-dist">24.0 km</strong></div>
         <div class="metric"><span>船体</span><strong id="m-hull" class="ok">100%</strong></div>
-        <div class="metric"><span>燃油</span><strong id="m-fuel">100%</strong></div>
+        <div class="metric cloud-flight-hide"><span>燃油</span><strong id="m-fuel">100%</strong></div>
         <div class="metric"><span>自动驾驶</span><strong id="m-ap" class="warn">OFF</strong></div>
         <div class="metric"><span>起落架</span><strong id="m-gear" class="warn">放下</strong></div>
       </div>
@@ -68,7 +68,7 @@
         <small>当前手持</small>
         <strong id="held-item">双手空空（按 [E] 拾取 · 按 [R] 扇巴掌）</strong>
       </div>
-      <div id="controls-local" class="controls-bar local-only">
+      <div id="controls-local" class="controls-bar local-only cloud-flight-hide">
         <span><kbd>WASD</kbd>移动/俯仰滚转</span>
         <span><kbd>E</kbd>互动/入座/加热/胶带</span>
         <span><kbd>R</kbd>扇巴掌追债</span>
@@ -81,6 +81,13 @@
         <span><kbd>P</kbd>自动驾驶</span>
         <span><kbd>L</kbd>起落架</span>
         <span><kbd>B</kbd>机长广播</span>
+      </div>
+      <div id="controls-flight" class="controls-bar flight-only">
+        <span><kbd>WASD</kbd>走动 / 驾驶时 W压低、S拉起、AD滚转</span>
+        <span><kbd>E</kbd>准星互动 / 入座 / 巡航AP离座</span>
+        <span><kbd>Shift / Ctrl</kbd>加 / 减油门</span><span><kbd>Space</kbd>地面刹车</span>
+        <span><kbd>P</kbd>自动驾驶</span><span><kbd>L</kbd>起落架</span>
+        <span><kbd>Q / G</kbd>放下 / 递交</span><span><kbd>H</kbd>说明</span>
       </div>
       <div id="controls-training" class="controls-bar training-only hidden">
         <span><kbd>WASD</kbd>移动</span>
@@ -140,6 +147,12 @@
         <p><strong>3. 拿取、放下与递交：</strong>空手靠近物品（约 1.8m 内）并面向它，待金色提示亮起后按 <code>E</code> 拿取；手持物品时按 <code>Q</code> 或鼠标右键放下；靠近空手队友（约 1.7m 内）并面向他按 <code>G</code> 递交。所有操作以服务端结果为准。</p>
         <p><strong>4. 流畅度优化：</strong>如果画面帧率偏低，可点击右上角 <strong>「低画质」</strong> 按钮关闭阴影与次要装饰，优先保证移动与物品辨识流畅。</p>
       </div>
+      <div id="help-cloud-flight-body" class="hidden">
+        <p>先关后登机门，空手走到驾驶席，准星对准座位按 E。Shift 加油门，达到约 205–220 km/h 后按 S 拉起；W 压低，A/D 滚转。</p>
+        <p>巡航爬到 180m 以上且距离跑道超过 4km，可按 P 开 AP。AP 目标高度 600m。巡航 AP 开启后可按 E 离座，与队友移动、拿取和递交；距跑道 6km 返回驾驶席，4km 前接管。</p>
+        <p>进近按 L 放下起落架，适当 Ctrl 减油门并控制下降，对准跑道中心，落地后按住 Space 刹车，停在绿色区域。结算后由房主点「再来一趟」。餐饮与故障后续开放。</p>
+        <p>鼠标转向，也可按住左键拖动；Esc 松开鼠标。H 开关帮助。切换窗口会清空按键，驾驶输入超时会暂停；返回后恢复操作。</p>
+      </div>
     </section>
   </div>
 
@@ -147,13 +160,13 @@
 
   <nav class="cloud-room-bar"><a href="{% url 'room' room.pk %}">← 返回机组室</a><span id="cloud-summary">正在连接同舱队友…</span></nav>
   <div id="cloud-entry" class="cloud-overlay"><section class="cloud-card">
-    <small>PRIVATE CREW / 3D TRAINING</small><h1>欢迎来到新机舱</h1>
+    <small>PRIVATE CREW / {% if room.game == 'flight_mvp' %}SHORT FLIGHT V2{% else %}3D TRAINING V1{% endif %}</small><h1>欢迎来到新机舱</h1>
     <p>房间 {{ room.code }} · 最多 6 人<br>走近物品，面向它按 E；面向空手队友按 G 递交；按 Q 放下。</p>
     <p id="cloud-startup" class="cloud-note" role="status" aria-live="polite" data-stage="pending">正在加载 3D 资源…</p>
     <button id="cloud-enter" disabled>正在准备机舱…</button>
     <p class="cloud-note"><span id="cloud-loading-hint">首次准备可能需要一点时间，请保持此页面。</span> <a href="{% url 'cabin' room.pk %}">重新尝试</a> · <a href="{% url 'room' room.pk %}">返回机组室</a></p>
     <noscript><p>请启用 JavaScript 后重新尝试，或<a href="{% url 'room' room.pk %}">返回机组室</a>。</p></noscript>
-    <p class="cloud-note">WASD 移动 · 鼠标转向，也可按住左键拖动 · Esc 松开鼠标<br>当前为联机训练，驾驶和故障将在后续接入。</p>
+    <p class="cloud-note">WASD 移动 · 鼠标转向，也可按住左键拖动 · Esc 松开鼠标<br>{% if room.game == 'flight_mvp' %}V2 短途航班：关门入座，Shift 加速，S 拉起，P 自动驾驶，L 起落架，Space 地面刹车。{% else %}当前为 V1 联机训练，支持移动、拿取与递交。{% endif %}</p>
   </section></div>
   <div id="cloud-error" class="cloud-overlay hidden" role="alert"><section class="cloud-card">
     <h1>暂时无法继续联机</h1><p id="cloud-error-message">连接已中断。</p>

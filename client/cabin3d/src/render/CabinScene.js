@@ -25,6 +25,13 @@ import { ViewModel } from "./ViewModel.js";
 import { SkyAndRunway } from "./SkyAndRunway.js";
 import { ParticlePool } from "./ParticlePool.js";
 import { disposeObject3D } from "./dispose.js";
+import {
+  COCKPIT_BUTTON_SPECS,
+  formatCockpitButtonHint,
+  getCameraForward,
+  getCockpitButtonSpecs,
+  pickCenterRayTarget,
+} from "./Targeting.js";
 
 export class CabinScene {
   constructor(canvas, config) {
@@ -62,6 +69,9 @@ export class CabinScene {
     this.timeSec = 0;
     this.quality = "high";
     this._tmpScaleVec = new THREE.Vector3();
+    this.cockpitButtons = [];
+    this._hoveredCockpitButtonId = null;
+    this.allowedCockpitActions = null;
 
     this._setupLights();
     this._buildAircraft();
@@ -343,6 +353,9 @@ export class CabinScene {
     this.yokeGroup.add(this.pilotHands);
     this.scene.add(this.yokeGroup);
 
+    // 4 Physical Backlit Cockpit Console Buttons (look down while seated to aim & toggle)
+    this._buildCockpitButtons(darkMat);
+
     // Pilot chair
     const pSeat = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.88, 0.56), trimMat);
     pSeat.position.set(-0.42, 0.44, -6.12);
@@ -429,6 +442,104 @@ export class CabinScene {
     this.viewModel.triggerSlap();
   }
 
+  _buildCockpitButtons(darkMat) {
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
+    for (const spec of COCKPIT_BUTTON_SPECS) {
+      const grp = new THREE.Group();
+      grp.position.set(spec.x, spec.y, spec.z);
+      grp.rotation.x = 0.24;
+
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.042, 0.115), darkMat);
+      const capMat = new THREE.MeshStandardMaterial({
+        color: spec.accentHex,
+        emissive: spec.accentHex,
+        emissiveIntensity: 0.35,
+        roughness: 0.32,
+      });
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.036, 0.084), capMat);
+      cap.position.y = 0.026;
+
+      const hoverRing = new THREE.Mesh(new THREE.RingGeometry(0.068, 0.086, 20), ringMat);
+      hoverRing.rotation.x = -Math.PI / 2;
+      hoverRing.position.y = 0.048;
+      hoverRing.visible = false;
+
+      const label = createItemLabelSprite(spec.shortLabel, "rgba(15,23,42,0.92)", "#f8fafc");
+      label.scale.set(0.24, 0.075, 1);
+      label.position.set(0, 0.095, -0.02);
+
+      grp.add(bezel, cap, hoverRing, label);
+      this.scene.add(grp);
+      this.cockpitButtons.push({ spec, group: grp, cap, capMat, hoverRing, pressAnim: 0 });
+    }
+  }
+
+  /**
+   * Restricts visible & selectable physical cockpit buttons to a whitelist of action types
+   * (e.g., ["toggle_gear", "toggle_autopilot"] in V2 cloud-flight). Pass null to show all 4.
+   */
+  setCockpitButtonWhitelist(actions = null) {
+    this.allowedCockpitActions = actions ? new Set(actions) : null;
+    for (const btn of this.cockpitButtons) {
+      const visible = !this.allowedCockpitActions || this.allowedCockpitActions.has(btn.spec.actionType);
+      btn.group.visible = visible;
+      if (!visible) btn.hoverRing.visible = false;
+    }
+  }
+
+  pressCockpitButtonVisual(actionType) {
+    if (this.allowedCockpitActions && !this.allowedCockpitActions.has(actionType)) return;
+    const found = this.cockpitButtons.find((b) => b.spec.actionType === actionType);
+    if (found) found.pressAnim = 1.0;
+  }
+
+  /**
+   * Screen-center 3D raycast selection for nearby world items so adjacent items
+   * never get mixed up when the crosshair points directly at one.
+   * Pass `allowedItemIds` (Set or Array) when server/transport pre-filters authoritative candidates.
+   */
+  getCenterAimedItem(snapshot, selfId, maxReach = 2.65, allowedItemIds = null) {
+    const self = snapshot?.players?.find((p) => p.id === selfId);
+    if (!self || self.piloting || self.overboard || self.held || self.zone !== "cabin") return null;
+    const allowSet = allowedItemIds
+      ? (allowedItemIds instanceof Set ? allowedItemIds : new Set(allowedItemIds))
+      : null;
+    const origin = { x: self.x, y: self.y + (self.crouching ? 1.05 : 1.56), z: self.z };
+    const dir = getCameraForward(self.yaw, self.pitch);
+    const candidates = [];
+    for (const it of snapshot.items || []) {
+      if (it.owner !== null) continue;
+      if (allowSet && !allowSet.has(it.id)) continue;
+      candidates.push({ id: it.id, item: it, x: it.x, y: it.y + 0.08, z: it.z, radius: 0.21 });
+    }
+    const hit = pickCenterRayTarget(origin, dir, candidates, { maxReach, maxAngleRad: 0.24 });
+    return hit ? hit.item : null;
+  }
+
+  /**
+   * Screen-center 3D raycast selection for active physical cockpit console buttons
+   * when seated in the pilot chair and looking down at the dashboard.
+   */
+  getCenterAimedCockpitButton(snapshot, selfId) {
+    const self = snapshot?.players?.find((p) => p.id === selfId);
+    if (!self || !self.piloting || self.overboard) {
+      this._hoveredCockpitButtonId = null;
+      return null;
+    }
+    const activeSpecs = getCockpitButtonSpecs(this.allowedCockpitActions);
+    const origin = { x: -0.42, y: 1.48, z: -6.12 };
+    const camYaw = Math.max(-0.58, Math.min(0.58, self.yaw * 0.55));
+    const camPitch = Math.max(-0.88, Math.min(0.45, self.pitch));
+    const dir = getCameraForward(camYaw, camPitch);
+    const hit = pickCenterRayTarget(origin, dir, activeSpecs, {
+      maxReach: 1.35,
+      maxAngleRad: 0.2,
+      defaultRadius: 0.085,
+    });
+    this._hoveredCockpitButtonId = hit ? hit.id : null;
+    return hit ? formatCockpitButtonHint(hit, snapshot?.flight) : null;
+  }
+
   triggerUseAnim() {
     this.viewModel.triggerUse();
   }
@@ -505,6 +616,25 @@ export class CabinScene {
 
     this.yokeGroup.rotation.z = THREE.MathUtils.degToRad(-f.rollDeg * 1.4);
     this.yokeGroup.rotation.x = THREE.MathUtils.degToRad(f.pitchDeg * 0.8);
+
+    // Update 4 physical cockpit buttons (live active glow, hover ring & press bounce)
+    for (const btn of this.cockpitButtons) {
+      const { actionType, accentHex } = btn.spec;
+      let active = false;
+      if (actionType === "toggle_gear") active = Boolean(f.gearDown);
+      else if (actionType === "toggle_flaps") active = Boolean(f.flapsDown);
+      else if (actionType === "toggle_autopilot") active = Boolean(f.autopilot);
+      else if (actionType === "pa_announce") active = (f.paCooldown || 0) <= 0;
+
+      const hovered = btn.spec.id === this._hoveredCockpitButtonId;
+      btn.hoverRing.visible = hovered;
+      if (btn.pressAnim > 0) btn.pressAnim = Math.max(0, btn.pressAnim - dt * 5.5);
+      const pressOffset = Math.sin(btn.pressAnim * Math.PI) * 0.016;
+      btn.cap.position.y = 0.026 + (hovered ? 0.006 : 0) - pressOffset;
+      btn.capMat.color.setHex(active ? accentHex : 0x475569);
+      btn.capMat.emissive.setHex(hovered ? 0xfacc15 : active ? accentHex : 0x0f172a);
+      btn.capMat.emissiveIntensity = hovered ? 0.95 : active ? 0.55 : 0.12;
+    }
 
     for (const blade of this.engineBlades) {
       blade.rotation.z += (4 + f.throttle * 28) * dt;
@@ -695,8 +825,9 @@ export class CabinScene {
       } else if (selfPlayer.piloting) {
         this.camera.position.set(-0.42 + sx, 1.48 + sy, -6.12);
         this.camera.rotation.order = "YXZ";
-        this.camera.rotation.y = selfPlayer.yaw * 0.35;
-        this.camera.rotation.x = Math.max(-0.55, Math.min(0.45, selfPlayer.pitch));
+        this.camera.rotation.y = Math.max(-0.58, Math.min(0.58, selfPlayer.yaw * 0.55));
+        this.camera.rotation.x = Math.max(-0.88, Math.min(0.45, selfPlayer.pitch));
+        this.getCenterAimedCockpitButton(snapshot, selfId);
       } else {
         const eyeY = selfPlayer.y + (selfPlayer.crouching ? 1.05 : 1.56);
         this.camera.position.set(selfPlayer.x + sx, eyeY + sy, selfPlayer.z);

@@ -7,8 +7,9 @@ from django.contrib.sessions.backends.db import SessionStore
 from django.http import HttpRequest
 from django.utils import timezone
 
-from lobby.models import CabinTicket, Membership
+from lobby.models import CabinTicket, Membership, Room
 from lobby.services import mutation
+from .protocol import game_spec
 
 
 def digest(value):
@@ -27,6 +28,17 @@ def validate_access(session_key, room_id, user_id):
         return False
     return Membership.objects.filter(user=user, room_id=room_id, room__state="briefing",
                                      room__expires_at__gt=now).exists()
+
+
+@database_sync_to_async
+def room_context(room_id):
+    room = Room.objects.filter(pk=room_id, state="briefing", expires_at__gt=timezone.now()).first()
+    if not room:
+        return None
+    try:
+        return {**game_spec(room.game), "hostId": room.host_id}
+    except ValueError:
+        return None
 
 
 @database_sync_to_async

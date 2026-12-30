@@ -54,8 +54,9 @@ export function applyServerLayout(config, server) {
   const L = config.layout;
   const occupied = [...server.seats, ...server.counters];
   config.layout = { ...L, ...server,
+    stations: { ...L.stations, ...server.stations },
     seats: server.seats.map((seat, i) => ({ ...L.seats[i], ...seat })),
-    bulkheadWalls: server.colliders.filter((b) => !occupied.some((o) => o.x === b.x && o.z === b.z)),
+    bulkheadWalls: server.bulkheadWalls || server.colliders.filter((b) => !occupied.some((o) => o.x === b.x && o.z === b.z)),
   };
   return config;
 }

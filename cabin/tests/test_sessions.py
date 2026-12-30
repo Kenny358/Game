@@ -41,7 +41,8 @@ class SessionNoticeTests(SimpleTestCase):
                 {"type": "hello", "protocol": 1, "ticket": "test-ticket"})})
             return client
         with patch.dict(runtimes, {}, clear=True), patch("cabin.realtime.validate_access", access), patch(
-                "cabin.realtime.consume_ticket", AsyncMock(return_value=True)):
+                "cabin.realtime.consume_ticket", AsyncMock(return_value=True)), patch(
+                "cabin.realtime.room_context", AsyncMock(return_value={"game": "flight", "protocol": 1, "mode": "cloud-training", "hostId": 1})):
             try:
                 first = await connect()
                 await output(first, "welcome")

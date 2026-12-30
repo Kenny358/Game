@@ -1,0 +1,170 @@
+{
+  "type": "state",
+  "epoch": "fixture-room-epoch",
+  "tick": 2939,
+  "players": [
+    {
+      "id": 101,
+      "name": "机长（测试角色）",
+      "x": -0.32,
+      "z": 5.9,
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "ack": 2937,
+      "connected": false,
+      "held": null,
+      "colour": 5,
+      "moving": false,
+      "y": 0,
+      "zone": "cabin",
+      "piloting": false
+    },
+    {
+      "id": 202,
+      "name": "乘务（测试角色）",
+      "x": 0.32,
+      "z": 5.9,
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "ack": 0,
+      "connected": true,
+      "held": null,
+      "colour": 4,
+      "moving": false,
+      "y": 0,
+      "zone": "cabin",
+      "piloting": false
+    }
+  ],
+  "items": [
+    {
+      "id": "coffee",
+      "kind": "coffee",
+      "name": "热咖啡",
+      "x": 1.26,
+      "y": 0.99,
+      "z": 4.12,
+      "owner": null
+    },
+    {
+      "id": "water",
+      "kind": "bottle",
+      "name": "瓶装水",
+      "x": 1.26,
+      "y": 0.99,
+      "z": 4.7,
+      "owner": null
+    },
+    {
+      "id": "meal",
+      "kind": "meal",
+      "name": "餐盒",
+      "x": 1.26,
+      "y": 0.99,
+      "z": 5.25,
+      "owner": null
+    },
+    {
+      "id": "parcel",
+      "kind": "parcel",
+      "name": "小包裹",
+      "x": -1.26,
+      "y": 0.99,
+      "z": 4.12,
+      "owner": null
+    },
+    {
+      "id": "pillow",
+      "kind": "pillow",
+      "name": "抱枕",
+      "x": -1.26,
+      "y": 0.99,
+      "z": 4.7,
+      "owner": null
+    },
+    {
+      "id": "cup",
+      "kind": "coffee",
+      "name": "空纸杯",
+      "x": -1.26,
+      "y": 0.99,
+      "z": 5.25,
+      "owner": null
+    }
+  ],
+  "transfers": 0,
+  "revision": 2935,
+  "protocol": 2,
+  "runId": "22222222222222222222222222222222",
+  "phase": "approach",
+  "hostId": 101,
+  "capabilities": {
+    "driving": true,
+    "meals": false,
+    "crewModels": false,
+    "actions": [
+      "grab",
+      "drop",
+      "give",
+      "enter_cockpit",
+      "leave_cockpit",
+      "toggle_door",
+      "toggle_autopilot",
+      "toggle_gear",
+      "restart_flight"
+    ],
+    "revision": "flight-v2.0"
+  },
+  "route": {
+    "id": "flatville",
+    "name": "平地国际机场",
+    "shortName": "Flatville",
+    "skyTheme": "sunny",
+    "distanceKm": 12.0,
+    "runwayLengthM": 920,
+    "runwayWidthM": 50,
+    "mountainHeightM": 0,
+    "hazardRate": 0,
+    "turbulenceStrength": 0
+  },
+  "flight": {
+    "doorOpen": true,
+    "throttle": 0.04,
+    "braking": false,
+    "speedKmh": 286.56,
+    "altitudeM": 600.0,
+    "verticalSpeedMps": 0.0,
+    "pitchDeg": 0.0,
+    "rollDeg": 0.0,
+    "headingOffsetKm": 0.0,
+    "lateralOffsetM": 0.0,
+    "distanceRemainingKm": 4.0,
+    "thresholdDistanceM": 4000.0,
+    "totalDistanceKm": 12.0,
+    "runwayLengthM": 920,
+    "runwayPosM": 0.0,
+    "brakeZoneStartM": 110,
+    "brakeZoneEndM": 773,
+    "hull": 100.0,
+    "autopilot": true,
+    "gearDown": true,
+    "flapsDown": true,
+    "bellyLanding": false,
+    "elapsedSec": 0.05,
+    "servedCount": 0,
+    "targetServeCount": 0,
+    "serviceEnabled": false,
+    "pilotId": null,
+    "paused": true,
+    "pauseReason": "awaiting_pilot",
+    "warning": "RETURN_TO_COCKPIT",
+    "goArounds": 0,
+    "report": null
+  },
+  "microwave": {
+    "state": "idle",
+    "timer": 0
+  },
+  "passengers": [],
+  "events": []
+}

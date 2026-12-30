@@ -1,5 +1,6 @@
 /** Cloud V1 adapter. Server snapshots remain authoritative. */
 import { BaseTransport } from "./Transport.js";
+import { normalizeFlightState, FLIGHT_ACTIONS } from "./FlightState.js";
 
 const REASONS = { replaced: "账号已在其他窗口进入机舱，请每人使用独立账号", access_denied: "登录或房间权限已失效，请返回机组室", unavailable: "认证服务暂不可用，请稍后重试" };
 const STEP = 0.05;
@@ -12,7 +13,10 @@ export class SocketTransport extends BaseTransport {
     this.connectTimeoutMs = options.connectTimeoutMs ?? 8000;
     this.ticketTimeoutMs = options.ticketTimeoutMs ?? 20000;
     this.selfId = cabinConfig.self;
-    this.protocol = 1;
+    this.protocol = cabinConfig.protocol ?? (cabinConfig.mode === "cloud-flight" ? 2 : 1);
+    if (![1, 2].includes(this.protocol) || (cabinConfig.mode && cabinConfig.mode !== (this.protocol === 2 ? "cloud-flight" : "cloud-training"))) throw new Error("房间与客户端版本不兼容");
+    this.nextActionId = 1;
+    this.pendingActions = new Map();
     this.ws = null;
     this.ended = false;
     this.welcomed = false;
@@ -41,7 +45,7 @@ export class SocketTransport extends BaseTransport {
       });
       if (!res.ok) throw new Error(`登机验证失败 (${res.status})，请返回机组室重试`);
       credentials = await res.json();
-      if (credentials.protocol !== 1 || typeof credentials.ticket !== "string") throw new Error("联机版本不兼容，请刷新页面");
+      if (credentials.protocol !== this.protocol || typeof credentials.ticket !== "string") throw new Error("联机版本不兼容，请刷新页面");
     } catch (error) {
       this.ended = true;
       const message = error.name === "AbortError" ? "登机验证超时，请重试" : error.message;
@@ -69,7 +73,7 @@ export class SocketTransport extends BaseTransport {
       this.ws.onopen = () => {
         if (this.ended) return;
         this._status("正在连接同舱机组…", false, { startupStage: "handshake" });
-        this.ws.send(JSON.stringify({ type: "hello", protocol: 1, ticket: credentials.ticket }));
+        this.ws.send(JSON.stringify({ type: "hello", protocol: this.protocol, ticket: credentials.ticket }));
       };
       this.ws.onmessage = ({ data }) => {
         let msg;
@@ -87,24 +91,36 @@ export class SocketTransport extends BaseTransport {
           return;
         }
         if (msg.type === "welcome" && !settled) {
-          if (msg.protocol !== 1 || msg.self !== this.selfId || !msg.layout || !Array.isArray(msg.state?.players) || !Array.isArray(msg.state?.items)) {
+          if (msg.protocol !== this.protocol || msg.self !== this.selfId || !msg.layout || !Array.isArray(msg.state?.players) || !Array.isArray(msg.state?.items)) {
             fail("机舱数据或版本不兼容，请刷新重试"); return;
           }
           this.layout = msg.layout;
+          try { this._acceptState(msg.state); }
+          catch (error) { fail(error.message); return; }
           this.welcomed = true;
           settled = true;
           clearTimeout(this.connectTimer);
-          this._acceptState(msg.state);
-          this._status(`云端训练 · 房间 ${this.cabinConfig.code}`, true);
+          this._status(this._roomLabel(), true);
           this._startPing();
-          resolve({ selfId: this.selfId, layout: this.layout, protocol: 1 });
+          resolve({ selfId: this.selfId, layout: this.layout, protocol: this.protocol });
           return;
         }
         if (!this.welcomed) return;
-        if (msg.type === "state" && Array.isArray(msg.players) && Array.isArray(msg.items)) this._acceptState(msg);
-        else if (msg.type === "result") this._emitResult(msg);
+        if (msg.type === "state" && Array.isArray(msg.players) && Array.isArray(msg.items)) {
+          try { this._acceptState(msg); }
+          catch (error) { this._status(error.message); this.disconnect(); }
+        }
+        else if (msg.type === "result") {
+          if (this.protocol === 1 || msg.actionId === null) this._emitResult(msg);
+          else {
+            const pending = this.pendingActions.get(msg.actionId);
+            if (pending && pending.runId === msg.runId && pending.type === msg.actionType) {
+              this.pendingActions.delete(msg.actionId); this._emitResult(msg);
+            }
+          }
+        }
         else if (msg.type === "pong" && msg.time === this.pingSentAt) {
-          this._status(`云端训练 · 房间 ${this.cabinConfig.code}`, true, { latencyMs: Math.max(0, Math.round(performance.now() - msg.time)) });
+          this._status(this._roomLabel(), true, { latencyMs: Math.max(0, Math.round(performance.now() - msg.time)) });
         }
       };
       this.ws.onerror = () => { if (!settled) fail("机舱连接失败，请重试"); };
@@ -119,6 +135,7 @@ export class SocketTransport extends BaseTransport {
   }
 
   _clearTimers() { clearTimeout(this.connectTimer); clearInterval(this.pingTimer); }
+  _roomLabel() { return `${this.protocol === 2 ? "短途航班" : "云端训练"} · 房间 ${this.cabinConfig.code}`; }
 
   _startPing() {
     const ping = () => {
@@ -147,6 +164,9 @@ export class SocketTransport extends BaseTransport {
   sendInput(packet) {
     if (!this.canSendInput()) return false;
     const command = { type: "input", seq: packet.seq, forward: packet.forward ?? 0, strafe: packet.strafe ?? 0, yaw: packet.yaw ?? 0, pitch: packet.pitch ?? 0 };
+    if (this.protocol === 2) Object.assign(command, { runId: this.lastSnapshot.runId,
+      pilotThrottle: packet.pilotThrottle ?? 0, pilotPitch: packet.pilotPitch ?? 0,
+      pilotRoll: packet.pilotRoll ?? 0, pilotBrake: packet.pilotBrake ?? false });
     if (!this._send(command)) return false;
     this.pending.push(command);
     if (this.pending.length > 100) this.pending.shift();
@@ -156,6 +176,16 @@ export class SocketTransport extends BaseTransport {
 
   sendAction(packet) {
     if (!this.canSendInput()) return false;
+    if (this.protocol === 2) {
+      if (!FLIGHT_ACTIONS.has(packet.type) || !this.lastSnapshot.capabilities.actions.includes(packet.type)
+          || this.pendingActions.size >= 64 || this.nextActionId >= 2**31) return false;
+      const command = { type: packet.type, actionId: this.nextActionId, runId: this.lastSnapshot.runId };
+      if (packet.type === "grab") { if (typeof packet.item !== "string") return false; command.item = packet.item; }
+      if (packet.type === "give") { if (!Number.isInteger(packet.target)) return false; command.target = packet.target; }
+      if (packet.type === "serve_passenger") { if (typeof packet.targetId !== "string") return false; command.targetId = packet.targetId; }
+      if (!this._send(command)) return false;
+      this.pendingActions.set(command.actionId, command); this.nextActionId++; return true;
+    }
     if (packet.type === "grab" && typeof packet.item === "string") return this._send({ type: "grab", item: packet.item });
     if (packet.type === "drop") return this._send({ type: "drop" });
     if (packet.type === "give" && Number.isInteger(packet.target)) return this._send({ type: "give", target: packet.target });
@@ -163,6 +193,9 @@ export class SocketTransport extends BaseTransport {
   }
 
   _acceptState(raw) {
+    if (this.protocol === 2 && this.lastSnapshot && raw.runId !== this.lastSnapshot.runId) {
+      this.pending = []; this.rendered.clear(); this.pendingActions.clear();
+    }
     this.lastStateAt = performance.now();
     this.lastSnapshot = this._normalizeState(raw);
     const self = this.lastSnapshot.players.find((p) => p.id === this.selfId);
@@ -176,6 +209,7 @@ export class SocketTransport extends BaseTransport {
 
   _predict(pos, command) {
     if (!pos || !this.layout) return;
+    if (this.protocol === 2 && this.lastSnapshot?.players.find((p) => p.id === this.selfId)?.piloting) return;
     const L = this.layout, radius = L.radius;
     const walkable = (x, z) => {
       if (Math.abs(x) > L.width / 2 - radius - 0.06 || Math.abs(z) > L.length / 2 - radius - 0.16) return false;
@@ -229,6 +263,7 @@ export class SocketTransport extends BaseTransport {
   }
 
   _normalizeState(raw) {
+    if (this.protocol === 2) return normalizeFlightState(raw);
     if (!raw || raw.flight) return raw;
 
     const defaultRoute = this.gameConfig?.routes?.airports?.[0] || {
@@ -321,6 +356,7 @@ export class SocketTransport extends BaseTransport {
   disconnect() {
     this.ended = true;
     this.pending = [];
+    this.pendingActions.clear();
     this._clearTimers();
     this.ticketController?.abort();
     this.cancelConnect?.();

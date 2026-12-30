@@ -22,6 +22,7 @@ import {
 } from "./TextureFactory.js";
 import { buildCharacterRig, updateCrewRig, updatePassengerRig } from "./CharacterRig.js";
 import { createItemMesh } from "./ItemFactory.js";
+import { updateCoopCabin } from "./CoopCabin.js";
 import { buildMetallicPortholeWall, getCockpitViewPose } from "./CabinInterior.js";
 import { ViewModel } from "./ViewModel.js";
 import { SkyAndRunway } from "./SkyAndRunway.js";
@@ -634,6 +635,7 @@ export class CabinScene {
   render(snapshot, selfId, throwCharge, dt, focusedItemId = null) {
     this.timeSec += dt;
     const f = snapshot.flight;
+    updateCoopCabin(this, snapshot);
 
     this.sky.applyTheme(snapshot.route?.skyTheme || "sunny", this.hemiLight, this.sunLight);
     this.sky.update(snapshot, dt);
@@ -735,6 +737,7 @@ export class CabinScene {
         this.passengerRigs.set(pax.id, rig);
       }
       updatePassengerRig(rig, pax, this.timeSec);
+      if (snapshot.protocol === 3) rig.bubble.scale.set(.55, .22, 1);
     }
     for (const [id, rig] of this.passengerRigs.entries()) {
       if (!seenPax.has(id)) {
@@ -780,7 +783,7 @@ export class CabinScene {
     const seenItems = new Set();
     let focusedItem = null;
     for (const it of snapshot.items) {
-      if (it.owner !== null) continue;
+      if (it.owner !== null || (snapshot.protocol === 3 && it.location !== 'world')) continue;
       seenItems.add(it.id);
       let mesh = this.itemMeshes.get(it.id);
       if (!mesh) {

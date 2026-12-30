@@ -192,6 +192,7 @@ export class HudController {
 
     if (document.body) {
       document.body.dataset.hudMode = this.mode;
+      document.body.dataset.coopMeals = 'false';
     }
 
     const isTraining = this.mode === "cloud-training";
@@ -358,6 +359,10 @@ export class HudController {
 
   _updateCloudFlight(snapshot, selfId, hint) {
     const f = snapshot.flight || {};
+    const coopMeals = snapshot.protocol === 3 && snapshot.capabilities?.meals === true && f.serviceEnabled === true;
+    if (document.body?.dataset && document.body.dataset.coopMeals !== String(coopMeals)) document.body.dataset.coopMeals = String(coopMeals);
+    if (coopMeals && this.el.sidePanelTitle) this.el.sidePanelTitle.textContent = '🍱 配餐任务与机组（可滚动）';
+    document.getElementById('coop-controls')?.classList.toggle('hidden', !coopMeals);
     const players = snapshot.players || [];
     const items = snapshot.items || [];
     const selfPlayer = players.find((p) => p.id === selfId);
@@ -499,6 +504,7 @@ export class HudController {
       f.gearDown ? "1" : "0",
       `${served}/${targetServe}`,
       `${mw.state}:${Math.ceil(mw.timer || 0)}`,
+      snapshot.service?.window || '',
       ...passengers.map((px) => `${px.id}:${px.need ? px.need.kind : ""}`),
       ...onlinePlayers.map((p) => `${p.id}:${p.piloting ? 1 : 0}:${p.held || ""}`),
     ];
@@ -519,7 +525,8 @@ export class HudController {
     };
 
     if (f.paused) {
-      addRow("⏸ 航班暂停等待接管", f.pauseReason === "pilot_disconnected" ? "驾驶员断线" : "驾驶席为空", true);
+      addRow("⏸ 航班暂停等待接管", f.pauseReason === "pilot_disconnected" ? "驾驶员断线" :
+        snapshot.protocol === 3 && f.pauseReason === "pilot_unresponsive" ? "驾驶输入中断" : "驾驶席为空", true);
     }
 
     if (snapshot.phase === "boarding") {
@@ -535,8 +542,10 @@ export class HudController {
 
     if (meals) {
     addRow("🍱 有限热餐协作", `${served} / ${targetServe}`, served < targetServe && snapshot.phase === "cruise");
+    const windowText={preflight:'巡航后开始',open:'加热与送餐开放',paused:'随航班暂停',closed:'已结束 · 准备降落'};
+    addRow('配餐窗口',windowText[snapshot.service?.window]||'等待同步');
     if (mw.state === "cooking") {
-      addRow("⏱ 微波炉加热中", `${Math.max(0, Math.ceil(7 - (mw.timer || 0)))}s`, false);
+      addRow("⏱ 微波炉加热中", Number.isFinite(mw.remainingSec)?`${Math.max(0, Math.ceil(mw.remainingSec))}s`:'—', false);
     } else if (mw.state === "ready") {
       addRow("🔔 热餐已出炉", "快去取出!", true);
     }
@@ -544,6 +553,8 @@ export class HudController {
     for (const pax of passengers) {
       if (pax.need) {
         addRow(`🍽 ${pax.seatLabel || pax.id} 点单`, pax.need.label || "热航空餐", true);
+      } else if (pax.served === true) {
+        addRow(`✅ ${pax.seatLabel || pax.id}`, '热餐已送达');
       }
     }
 

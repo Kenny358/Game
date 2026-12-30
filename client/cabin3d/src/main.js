@@ -15,7 +15,7 @@ async function bootstrap() {
   // Invalid embedded configuration must fail visibly, never fall back to a local game.
   const cabinCfg = cloud ? JSON.parse(embedded.textContent) : null;
   if (cloud) startupStage("config");
-  const cloudFlight = cloud && cabinCfg.protocol === 2;
+  const cloudFlight = cloud && [2, 3].includes(cabinCfg.protocol);
   const mode = cloud ? (cloudFlight ? "cloud-flight" : "cloud-training") : "local";
   const config = await loadGameConfig();
   if (cloud) applyServerLayout(config, cabinCfg.layout);

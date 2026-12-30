@@ -31,7 +31,7 @@ def cabin_view(request, room_id):
             spec = game_spec(seat.room.game)
         except ValueError:
             raise Http404
-    if spec["protocol"] == 2 and request.GET.get("client") == "legacy":
+    if spec["protocol"] in {2, 3} and request.GET.get("client") == "legacy":
         return JsonResponse({"error": "旧客户端仅支持 V1 训练房。"}, status=409)
     template = "cabin/cabin_legacy.html" if request.GET.get("client") == "legacy" else "cabin/cabin.html"
     return render(request, template, {"room": seat.room, "config": {
@@ -39,7 +39,7 @@ def cabin_view(request, room_id):
         "self": request.user.pk, "ticketUrl": f"/rooms/{room_id}/cabin/ticket/",
         "socketPath": f"/ws/cabin/{room_id}/", "roomUrl": f"/rooms/{room_id}/",
         "mode": spec["mode"], "protocol": spec["protocol"], "hostId": seat.room.host_id,
-        "layout": public_flight_layout() if spec["protocol"] == 2 else public_layout(),
+        "layout": public_flight_layout() if spec["protocol"] in {2, 3} else public_layout(),
     }})
 
 

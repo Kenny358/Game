@@ -15,6 +15,7 @@ if RUN_MODE not in {"local", "production"}:
     raise ImproperlyConfigured("HUB_ENV must be local or production.")
 PRODUCTION = RUN_MODE == "production"
 HUB_FLIGHT_V2_ENABLED = os.environ.get("HUB_FLIGHT_V2_ENABLED", "0" if PRODUCTION else "1") == "1"
+HUB_COOP_ENABLED = os.environ.get("HUB_COOP_ENABLED", "0") == "1"
 DEBUG = not PRODUCTION
 DATA_DIR = Path(os.environ.get("HUB_DATA_DIR", BASE_DIR / "var"))
 DATA_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)

@@ -1,5 +1,6 @@
 /** Cloud V1 adapter. Server snapshots remain authoritative. */
 import { BaseTransport } from "./Transport.js";
+import { normalizeCoopState } from "./CoopState.js";
 import { normalizeFlightState, FLIGHT_ACTIONS } from "./FlightState.js";
 
 const REASONS = { replaced: "账号已在其他窗口进入机舱，请每人使用独立账号", access_denied: "登录或房间权限已失效，请返回机组室", unavailable: "认证服务暂不可用，请稍后重试" };
@@ -14,7 +15,8 @@ export class SocketTransport extends BaseTransport {
     this.ticketTimeoutMs = options.ticketTimeoutMs ?? 20000;
     this.selfId = cabinConfig.self;
     this.protocol = cabinConfig.protocol ?? (cabinConfig.mode === "cloud-flight" ? 2 : 1);
-    if (![1, 2].includes(this.protocol) || (cabinConfig.mode && cabinConfig.mode !== (this.protocol === 2 ? "cloud-flight" : "cloud-training"))) throw new Error("房间与客户端版本不兼容");
+    if (this.protocol === 3 && cabinConfig.mode !== "cloud-flight") throw new Error("配餐实验房配置不兼容");
+    if (![1, 2, 3].includes(this.protocol) || (cabinConfig.mode && cabinConfig.mode !== (this.protocol !== 1 ? "cloud-flight" : "cloud-training"))) throw new Error("房间与客户端版本不兼容");
     this.nextActionId = 1;
     this.pendingActions = new Map();
     this.ws = null;
@@ -135,7 +137,7 @@ export class SocketTransport extends BaseTransport {
   }
 
   _clearTimers() { clearTimeout(this.connectTimer); clearInterval(this.pingTimer); }
-  _roomLabel() { return `${this.protocol === 2 ? "短途航班" : "云端训练"} · 房间 ${this.cabinConfig.code}`; }
+  _roomLabel() { return `${this.protocol === 3 ? "配餐实验" : this.protocol === 2 ? "短途航班" : "云端训练"} · 房间 ${this.cabinConfig.code}`; }
 
   _startPing() {
     const ping = () => {
@@ -164,7 +166,7 @@ export class SocketTransport extends BaseTransport {
   sendInput(packet) {
     if (!this.canSendInput()) return false;
     const command = { type: "input", seq: packet.seq, forward: packet.forward ?? 0, strafe: packet.strafe ?? 0, yaw: packet.yaw ?? 0, pitch: packet.pitch ?? 0 };
-    if (this.protocol === 2) Object.assign(command, { runId: this.lastSnapshot.runId,
+    if (this.protocol !== 1) Object.assign(command, { runId: this.lastSnapshot.runId,
       pilotThrottle: packet.pilotThrottle ?? 0, pilotPitch: packet.pilotPitch ?? 0,
       pilotRoll: packet.pilotRoll ?? 0, pilotBrake: packet.pilotBrake ?? false });
     if (!this._send(command)) return false;
@@ -176,7 +178,7 @@ export class SocketTransport extends BaseTransport {
 
   sendAction(packet) {
     if (!this.canSendInput()) return false;
-    if (this.protocol === 2) {
+    if (this.protocol !== 1) {
       if (!FLIGHT_ACTIONS.has(packet.type) || !this.lastSnapshot.capabilities.actions.includes(packet.type)
           || this.pendingActions.size >= 64 || this.nextActionId >= 2**31) return false;
       const command = { type: packet.type, actionId: this.nextActionId, runId: this.lastSnapshot.runId };
@@ -193,7 +195,7 @@ export class SocketTransport extends BaseTransport {
   }
 
   _acceptState(raw) {
-    if (this.protocol === 2 && this.lastSnapshot && raw.runId !== this.lastSnapshot.runId) {
+    if (this.protocol !== 1 && this.lastSnapshot && raw.runId !== this.lastSnapshot.runId) {
       this.pending = []; this.rendered.clear(); this.pendingActions.clear();
     }
     this.lastStateAt = performance.now();
@@ -209,7 +211,7 @@ export class SocketTransport extends BaseTransport {
 
   _predict(pos, command) {
     if (!pos || !this.layout) return;
-    if (this.protocol === 2 && this.lastSnapshot?.players.find((p) => p.id === this.selfId)?.piloting) return;
+    if (this.protocol !== 1 && this.lastSnapshot?.players.find((p) => p.id === this.selfId)?.piloting) return;
     const L = this.layout, radius = L.radius;
     const walkable = (x, z) => {
       if (Math.abs(x) > L.width / 2 - radius - 0.06 || Math.abs(z) > L.length / 2 - radius - 0.16) return false;
@@ -263,6 +265,7 @@ export class SocketTransport extends BaseTransport {
   }
 
   _normalizeState(raw) {
+    if (this.protocol === 3) return normalizeCoopState(raw);
     if (this.protocol === 2) return normalizeFlightState(raw);
     if (!raw || raw.flight) return raw;
 

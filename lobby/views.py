@@ -81,7 +81,8 @@ def home(request):
         seat = current_seat(request.user)
     if seat:
         return redirect("room", room_id=seat.room_id)
-    return render(request, "lobby/home.html", {"flight_v2_enabled": settings.HUB_FLIGHT_V2_ENABLED})
+    return render(request, "lobby/home.html", {"flight_v2_enabled": settings.HUB_FLIGHT_V2_ENABLED,
+                                               "coop_enabled": settings.HUB_COOP_ENABLED})
 
 
 @login_required

@@ -38,16 +38,28 @@ export function flightInteraction(snapshot, selfId, layout, scene) {
     return {type:"hint",label:"Shift 加油门 · W 压低 / S 拉起 · P 自动驾驶 · L 起落架"};
   }
   const candidates = [];
+  const meals = snapshot.protocol === 3 && snapshot.capabilities.meals === true && f.serviceEnabled === true;
+  if (meals && !f.paused) {
+    const station=layout.stations.microwave;
+    if(station&&enabled('microwave')&&facing(self,station,station.reach)&&visibleStation(self,station,layout.colliders))
+      candidates.push({...station,type:'microwave',radius:.28});
+    if(snapshot.service?.window==='open'&&self.held)for(const p of snapshot.passengers){
+      if(!p.served&&enabled('serve_passenger')&&facing(self,p,p.reach)&&visibleStation(self,p,layout.colliders))
+        candidates.push({...p,type:'serve_passenger',targetId:p.id,radius:.3});
+    }
+  }
   for (const [name,type] of [["pilotSeat","enter_cockpit"],["cabinDoor","toggle_door"]]) {
     const target = layout.stations[name];
     if (!target || !enabled(type) || (type === "enter_cockpit" && (self.held || f.pilotId !== null)) || (type === "toggle_door" && snapshot.phase !== "boarding")) continue;
     if (facing(self,target,target.reach) && visibleStation(self,target,layout.colliders)) candidates.push({...target,type,radius:0.3});
   }
   if (!self.held) for (const item of snapshot.items) {
-    if (item.owner === null && facing(self,item,1.85)) candidates.push({...item,y:item.y+0.08,type:"grab",item:item.id,radius:0.21});
+    if (item.owner === null && (!meals || item.location === 'world') && facing(self,item,1.85)) candidates.push({...item,y:item.y+0.08,type:"grab",item:item.id,radius:0.21});
   }
   const hit = pickCenterRayTarget({x:self.x,y:1.56,z:self.z},getCameraForward(self.yaw,self.pitch),candidates,{maxReach:2.65,maxAngleRad:0.24});
   if (!hit) return flightGiveHint(snapshot,selfId);
+  if(hit.type==='microwave')return {type:'microwave',label:snapshot.microwave.state==='ready'?'按 [E] 取出热餐':snapshot.microwave.state==='cooking'?'按 [E] 查看炉内状态':'按 [E] 将冷餐放入微波炉'};
+  if(hit.type==='serve_passenger')return {type:'serve_passenger',targetId:hit.targetId,label:`按 [E] 送餐给 ${hit.seatLabel}`};
   const label = hit.type === "grab" ? `按 [E] 拿起 ${hit.name}` : hit.type === "enter_cockpit" ? "按 [E] 进入驾驶席" : `按 [E] ${f.doorOpen ? "关闭" : "打开"}后登机门`;
   return {type:hit.type,...(hit.type === "grab" ? {item:hit.item} : {}),label};
 }

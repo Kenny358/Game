@@ -14,6 +14,10 @@ function dom(){const container=new El('section');globalThis.document={createElem
 const layout={width:3.8,length:15};
 const snapshot=(players,flight={hull:100,autopilot:false},runId='first')=>({protocol:2,runId,players,flight});
 const peers=[{id:1,name:'Captain',x:0,z:-7.5,connected:true},{id:2,name:'<img src=x onerror=bad>',x:1.9,z:7.5,connected:true}];
+test('protocol 3 crew uses the same authoritative minimap projection',()=>{
+ const root=dom(),map=new AircraftMinimap(root);map.setLayout(layout);map.update({...snapshot(peers),protocol:3},1);
+ assert.equal(map.markers.size,2);assert.equal(map.hullEl.textContent,'100%');assert.equal(map.apEl.textContent,'AP 关');
+});
 test('position projection uses authenticated cabin dimensions and does not invent unknown coordinates',()=>{
  assert.deepEqual(mapWorldToMinimap(0,-7.5,layout),{cx:80,cy:14});assert.deepEqual(mapWorldToMinimap(1.9,7.5,layout),{cx:96,cy:106});
  assert.deepEqual(mapWorldToMinimap(1.9,7.5,{width:7.6,length:30}),{cx:88,cy:83});

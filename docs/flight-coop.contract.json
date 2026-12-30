@@ -1,0 +1,183 @@
+{
+  "revision": "flight-coop-v1.0",
+  "protocol": 3,
+  "roomGame": "flight_coop",
+  "mode": "cloud-flight",
+  "releaseFlag": "HUB_COOP_ENABLED",
+  "defaultEnabled": false,
+  "drivingBase": "flight-v2.0",
+  "inputFields": [
+    "forward",
+    "pilotBrake",
+    "pilotPitch",
+    "pilotRoll",
+    "pilotThrottle",
+    "pitch",
+    "runId",
+    "seq",
+    "strafe",
+    "type",
+    "yaw"
+  ],
+  "actions": {
+    "grab": {
+      "fields": [
+        "actionId",
+        "item",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "drop": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "give": {
+      "fields": [
+        "actionId",
+        "runId",
+        "target",
+        "type"
+      ],
+      "enabled": true
+    },
+    "enter_cockpit": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "leave_cockpit": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "toggle_door": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "toggle_autopilot": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "toggle_gear": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "restart_flight": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "microwave": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ],
+      "enabled": true
+    },
+    "serve_passenger": {
+      "fields": [
+        "actionId",
+        "runId",
+        "targetId",
+        "type"
+      ],
+      "enabled": true
+    }
+  },
+  "capabilities": {
+    "driving": true,
+    "meals": true,
+    "crewModels": false,
+    "revision": "flight-coop-v1.0"
+  },
+  "mealCount": 2,
+  "heatSeconds": 10,
+  "locations": [
+    "world",
+    "held",
+    "microwave",
+    "served"
+  ],
+  "thermal": [
+    "cold",
+    "hot"
+  ],
+  "serviceWindows": [
+    "preflight",
+    "open",
+    "paused",
+    "closed"
+  ],
+  "newErrors": [
+    "SERVICE_NOT_OPEN",
+    "SERVICE_PAUSED",
+    "SERVICE_CLOSED",
+    "MICROWAVE_BUSY",
+    "MICROWAVE_EMPTY",
+    "ITEM_TAKEN",
+    "WRONG_ITEM",
+    "NOT_HOT",
+    "ALREADY_SERVED"
+  ],
+  "itemFields": {
+    "location": "enum locations",
+    "heated": "boolean",
+    "kind": "meal while cold; hot_meal while hot",
+    "owner": "player ID or null; never station ID"
+  },
+  "microwaveFields": {
+    "state": "idle | cooking | ready",
+    "timer": "elapsed effective heating seconds [0,10]",
+    "remainingSec": "10-timer while cooking; otherwise 0",
+    "durationSec": "10",
+    "itemId": "meal_1 | meal_2 | null"
+  },
+  "serviceFields": {
+    "window": "enum serviceWindows",
+    "ordersTotal": "2",
+    "completed": "integer 0..2"
+  },
+  "passengerFields": {
+    "id": "pax_1 | pax_2",
+    "seatLabel": "string",
+    "name": "string",
+    "x": "finite meters",
+    "y": "1.18 interaction eye target",
+    "z": "finite meters",
+    "reach": "1.85 meters",
+    "served": "boolean",
+    "need": "{kind: hot_meal, label: 热航空餐} or null"
+  },
+  "restart": "new runId resets two meals, two orders, microwave and closed latch",
+  "grading": "same driving A/B/F; service counts reported separately; no economy",
+  "windowPolicy": "heating and serving only while cruise, unpaused and before first approach; ready retrieval allowed in any unpaused non-debrief phase",
+  "legacyIsolation": "V1 and flight-v2.0 wire and fixtures unchanged"
+}

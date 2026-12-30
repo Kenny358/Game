@@ -216,7 +216,7 @@ export class SkyAndRunway {
     }
 
     // Runway visibility: boarding/takeoff, final 9km approach, and live on-runway braking rollout!
-    if (snapshot.protocol === 2) {
+    if ([2, 3].includes(snapshot.protocol)) {
       // Same metre scale on all axes: 220 visual units = full authoritative runway.
       const scale = 220 / f.runwayLengthM;
       const widthScale = (snapshot.route.runwayWidthM * scale) / 24;

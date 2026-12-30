@@ -42,13 +42,13 @@ html = "{% load static %}\n" + html.replace("</head>", `
 </head>`).replace("</body>", `
   <nav class="cloud-room-bar"><a href="{% url 'room' room.pk %}">← 返回机组室</a><span id="cloud-summary">正在连接同舱队友…</span></nav>
   <div id="cloud-entry" class="cloud-overlay"><section class="cloud-card">
-    <small>PRIVATE CREW / {% if room.game == 'flight_mvp' %}SHORT FLIGHT V2{% else %}3D TRAINING V1{% endif %}</small><h1>欢迎来到新机舱</h1>
+    <small>PRIVATE CREW / {% if room.game == 'flight_mvp' or room.game == 'flight_coop' %}{% if room.game == 'flight_coop' %}MEAL CO-OP / PROTOCOL 3{% else %}SHORT FLIGHT V2{% endif %}{% else %}3D TRAINING V1{% endif %}</small><h1>欢迎来到新机舱</h1>
     <p>房间 {{ room.code }} · 最多 6 人<br>走近物品，面向它按 E；面向空手队友按 G 递交；按 Q 放下。</p>
     <p id="cloud-startup" class="cloud-note" role="status" aria-live="polite" data-stage="pending">正在加载 3D 资源…</p>
     <button id="cloud-enter" disabled>正在准备机舱…</button>
     <p class="cloud-note"><span id="cloud-loading-hint">首次准备可能需要一点时间，请保持此页面。</span> <a href="{% url 'cabin' room.pk %}">重新尝试</a> · <a href="{% url 'room' room.pk %}">返回机组室</a></p>
     <noscript><p>请启用 JavaScript 后重新尝试，或<a href="{% url 'room' room.pk %}">返回机组室</a>。</p></noscript>
-    <p class="cloud-note">WASD 移动 · 鼠标转向，也可按住左键拖动 · Esc 松开鼠标<br>{% if room.game == 'flight_mvp' %}V2 短途航班：关门入座，Shift 加速，S 拉起，P 自动驾驶，L 起落架，Space 地面刹车。{% else %}当前为 V1 联机训练，支持移动、拿取与递交。{% endif %}</p>
+    <p class="cloud-note">WASD 移动 · 鼠标转向，也可按住左键拖动 · Esc 松开鼠标<br>{% if room.game == 'flight_mvp' or room.game == 'flight_coop' %}V2 短途航班：关门入座，Shift 加速，S 拉起，P 自动驾驶，L 起落架，Space 地面刹车。{% else %}当前为 V1 联机训练，支持移动、拿取与递交。{% endif %}</p>
   </section></div>
   <div id="cloud-error" class="cloud-overlay hidden" role="alert"><section class="cloud-card">
     <h1>暂时无法继续联机</h1><p id="cloud-error-message">连接已中断。</p>

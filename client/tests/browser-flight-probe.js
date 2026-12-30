@@ -3,6 +3,8 @@
 import { CabinScene } from "../cabin3d/src/render/CabinScene.js";
 import { InputController } from "../cabin3d/src/input/InputController.js";
 import { SocketTransport } from "../cabin3d/src/net/SocketTransport.js";
+import { getCockpitViewPose } from "../cabin3d/src/render/CabinInterior.js";
+import { COCKPIT_BUTTON_SPECS } from "../cabin3d/src/render/Targeting.js";
 import { HudController } from "../cabin3d/src/ui/HudController.js";
 const cfg=JSON.parse(document.getElementById('cabin-config').textContent);
 const run=document.querySelector('meta[name="browser-probe-run"]').content;
@@ -84,7 +86,14 @@ await import('../cabin3d/src/main.js');
   if(['boarding','takeoff'].includes(s.phase)){list.push('ShiftLeft');if(f.speedKmh>205)list.push('KeyS')}
   else if(s.phase==='cruise'){
    if(!apRequested&&f.altitudeM>=185){tap('KeyP');apRequested=true}
-   if(!gearUp&&f.altitudeM>=200){tap('KeyL');gearUp=true}
+   if(!gearUp&&f.altitudeM>=200){
+    const spec=COCKPIT_BUTTON_SPECS.find(x=>x.actionType==='toggle_gear');
+    const origin=getCockpitViewPose(me(),f).origin,dx=spec.x-origin.x,dz=spec.z-origin.z;
+    drag(Math.atan2(-dx,-dz)/.72,Math.atan2(spec.y-origin.y,Math.hypot(dx,dz)));
+    await until(()=>document.getElementById('interaction-prompt').textContent.includes('起落架'),'aimed cockpit gear prompt');
+    tap('KeyE');await until(()=>p.hud.results.some(r=>r.actionType==='toggle_gear'&&r.ok),'aimed gear action');
+    p.hud.cockpitAimedGear=true;drag(0,-.04);gearUp=true;
+   }
    if(!f.autopilot&&!apRequested)list.push('KeyS');
    if(!shot&&f.autopilot&&f.altitudeM>350){capture=true;shot=true}
   }else if(s.phase==='approach'){
@@ -104,7 +113,6 @@ await import('../cabin3d/src/main.js');
  keys([]);await until(()=>!document.getElementById('debrief-overlay').classList.contains('hidden'),'host rendered report');p.hud.report=state().flight.report;p.hud.receipt=document.getElementById('receipt-box').textContent;
  if(p.hud.report.outcome!=='runway')throw Error('not a safe landing: '+p.hud.report.outcome);
  const old=state().runId;p.hud.oldRun=old;p.hud.hostRestartEnabled=!document.getElementById('continue-btn').disabled;
- await until(async()=>true,'noop');
  const end=performance.now()+35000;let observer;
  while(performance.now()<end){const all=await(await fetch('/__probe__/coord?run='+run)).json();observer=Object.values(all).find(x=>x.self!==cfg.self&&x.stage==='observer-report');if(observer)break;await pause(500)}
  if(!observer)throw Error('observer report missing');if(JSON.stringify(observer.hud.report)!==JSON.stringify(p.hud.report))throw Error('crew reports diverged');

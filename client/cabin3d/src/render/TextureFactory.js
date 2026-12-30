@@ -351,22 +351,59 @@ export function createCarpetTexture() {
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
-  // Trash Jets signature dark teal-slate cabin carpet with double white aisle stripes
-  ctx.fillStyle = "#16383a";
+  // Signature deep teal-green cabin carpet with crisp twin double-white aisle stripes (ref screenshot)
+  ctx.fillStyle = "#1c545b";
   ctx.fillRect(0, 0, 256, 256);
-  ctx.fillStyle = "#1c4749";
+  ctx.fillStyle = "#205f66";
   for (let y = 0; y < 256; y += 16) {
     for (let x = 0; x < 256; x += 16) {
       if (((x + y) / 16) % 2 === 0) ctx.fillRect(x, y, 8, 8);
     }
   }
-  ctx.fillStyle = "rgba(248, 250, 252, 0.76)";
-  ctx.fillRect(88, 0, 5, 256);
-  ctx.fillRect(163, 0, 5, 256);
+  // Twin double-white aisle stripes
+  ctx.fillStyle = "rgba(241, 245, 249, 0.85)";
+  ctx.fillRect(82, 0, 3, 256);
+  ctx.fillRect(89, 0, 3, 256);
+  ctx.fillRect(164, 0, 3, 256);
+  ctx.fillRect(171, 0, 3, 256);
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(1, 5);
+  ctx.closePath?.();
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createDiamondPlateTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  // Rear cargo hold metallic dark-slate diamond-plate steel floor (ref screenshot)
+  ctx.fillStyle = "#2b303a";
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = "rgba(226, 232, 240, 0.42)";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  for (let y = 16; y < 256; y += 32) {
+    for (let x = 16; x < 256; x += 32) {
+      const diag = ((x + y) / 32) % 2 === 0;
+      ctx.beginPath();
+      if (diag) {
+        ctx.moveTo(x - 7, y - 7);
+        ctx.lineTo(x + 7, y + 7);
+      } else {
+        ctx.moveTo(x + 7, y - 7);
+        ctx.lineTo(x - 7, y + 7);
+      }
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }

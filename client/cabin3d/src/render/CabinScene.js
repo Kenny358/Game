@@ -3,7 +3,7 @@
  * Strictly read-only consumer of `snapshot` & `events[]` — zero simulation logic here.
  * Styled after ALL PASSENGERS BUCKLE UP Demo:
  * - Teal-blue & orange cockpit dashboard with live annunciator light bar, analog dials & cyan-gloved yoke
- * - Ribbed cream cabin with oval ceiling lights, chrome luggage rails, fold-down seat tray tables
+ * - Round 5 metallic cabin, circular portholes, raised luggage racks and lower panoramic cockpit
  * - Dangling yellow oxygen masks that drop during turbulence or hull breach!
  * - Glowing 3D target highlight ring + hover pop for silky item pickup feedback
  */
@@ -14,6 +14,7 @@ import {
   createCarpetTexture,
   createCockpitScreenTexture,
   createDialGaugeTexture,
+  createDiamondPlateTexture,
   createItemLabelSprite,
   drawAnnunciatorBar,
   drawCockpitScreen,
@@ -21,6 +22,7 @@ import {
 } from "./TextureFactory.js";
 import { buildCharacterRig, updateCrewRig, updatePassengerRig } from "./CharacterRig.js";
 import { createItemMesh } from "./ItemFactory.js";
+import { buildMetallicPortholeWall, getCockpitViewPose } from "./CabinInterior.js";
 import { ViewModel } from "./ViewModel.js";
 import { SkyAndRunway } from "./SkyAndRunway.js";
 import { ParticlePool } from "./ParticlePool.js";
@@ -64,6 +66,8 @@ export class CabinScene {
     this.altDial = createDialGaugeTexture("ALT", 3000);
 
     this.engineBlades = [];
+    this.portholeDetails = [];
+    this._pilotRollVis = 0;
     this.cabinLights = [];
     this.oxygenMasks = [];
     this.timeSec = 0;
@@ -107,6 +111,7 @@ export class CabinScene {
     this.renderer.shadowMap.enabled = !isLow;
     if (this.sunLight) this.sunLight.castShadow = !isLow;
     this.sky.setLowQuality(isLow);
+    this.portholeDetails.forEach(mesh => { mesh.visible = !isLow; });
 
     this.cabinLights.forEach((pt, idx) => {
       pt.visible = !isLow || idx === 1 || idx === 3;
@@ -148,43 +153,71 @@ export class CabinScene {
 
   _buildAircraft() {
     const L = this.config.layout;
-    // Authentic Trash Jets Demo palette
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.68 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x1b494a, roughness: 0.5 });
-    const dashTealMat = new THREE.MeshStandardMaterial({ color: 0x1d6f7a, roughness: 0.45 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 });
-    const seatBackMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.55 });
-    const seatRedMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.58 });
-    const cushionMat = new THREE.MeshStandardMaterial({ color: 0x9a5b32, roughness: 0.64 });
-    const trayMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.38 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.22, metalness: 0.85 });
-    const roofExtMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.4, metalness: 0.18 });
-    const wingMat = new THREE.MeshStandardMaterial({ color: 0x1d7874, roughness: 0.38, metalness: 0.28 });
-    const accentOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.38 });
-    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42 });
+    // Interior dimensions remain bound to the authenticated server layout.
+    const visualWidth = L.width;
+    const halfVisualW = visualWidth / 2;
+
+    // Brushed aviation-aluminum metallic cabin palette (P5/P6 aesthetic)
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: 0xdbe3ec,
+      roughness: 0.34,
+      metalness: 0.46,
+    });
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: 0x1e4e56,
+      roughness: 0.32,
+      metalness: 0.56,
+    });
+    const dashTealMat = new THREE.MeshStandardMaterial({
+      color: 0x1d6f7a,
+      roughness: 0.4,
+      metalness: 0.22,
+    });
+    const darkMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      roughness: 0.38,
+      metalness: 0.42,
+    });
+    const portholeGlassMat = new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      roughness: 0.08,
+      metalness: 0.2,
+      transparent: true,
+      opacity: 0.16,
+      side: THREE.DoubleSide,
+    });
+    const seatBackMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.52 });
+    const seatRedMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55 });
+    const cushionMat = new THREE.MeshStandardMaterial({ color: 0x9a5b32, roughness: 0.62 });
+    const trayMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.88 });
+    const roofExtMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.32, metalness: 0.42 });
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0x1d7874, roughness: 0.34, metalness: 0.38 });
+    const accentOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.36 });
+    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
     const lightPanelMat = new THREE.MeshBasicMaterial({ color: 0xfff7dd });
 
-    // 1. Cabin floor with Trash Jets dark teal-slate double-stripe carpet
+    // 1. Wider cabin floor with dark teal-slate double-stripe carpet
     const floor = new THREE.Mesh(
-      new THREE.BoxGeometry(L.width, 0.14, L.length),
-      new THREE.MeshStandardMaterial({ map: createCarpetTexture(), roughness: 0.85 })
+      new THREE.BoxGeometry(visualWidth, 0.14, L.length),
+      new THREE.MeshStandardMaterial({ map: createCarpetTexture(), roughness: 0.78 })
     );
+    floor.name = "cabin-floor";
     floor.position.set(0, -0.07, 0);
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    // 2. Ceiling, curved cabin ribs, oval recessed light panels & walkable exterior roof deck
-    const ceiling = new THREE.Mesh(new THREE.BoxGeometry(L.width, 0.18, L.length), roofExtMat);
+    // 2. Metallic ceiling, curved-feel structural ribs, oval recessed lights & exterior roof deck
+    const ceiling = new THREE.Mesh(new THREE.BoxGeometry(visualWidth, 0.18, L.length), roofExtMat);
     ceiling.position.set(0, L.height + 0.04, 0);
     this.scene.add(ceiling);
 
-    for (let z = -5.4; z <= 6.2; z += 1.45) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(L.width - 0.16, 0.09, 0.12), trimMat);
-      rib.position.set(0, L.height - 0.05, z);
+    for (let z = -5.4; z <= 6.2; z += 1.52) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(visualWidth - 0.12, 0.08, 0.11), trimMat);
+      rib.position.set(0, L.height - 0.04, z);
       this.scene.add(rib);
     }
 
-    // Oval recessed ceiling light fixtures down center aisle (matching Demo screenshot!)
     for (let z = -4.2; z <= 5.4; z += 1.9) {
       const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 16), lightPanelMat);
       lamp.scale.set(0.85, 1, 1.8);
@@ -192,7 +225,7 @@ export class CabinScene {
       this.scene.add(lamp);
     }
 
-    // Dangling yellow oxygen masks (hidden tucked up until turbulence/breach!)
+    // Dangling yellow oxygen masks
     const cordMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
     for (const side of [-1, 1]) {
       for (const z of [-3.5, -1.6, 0.3, 2.2]) {
@@ -203,7 +236,7 @@ export class CabinScene {
         cup.rotation.x = Math.PI;
         cup.position.y = -0.64;
         maskGrp.add(cord, cup);
-        maskGrp.position.set(side * 1.12, L.height - 0.08, z);
+        maskGrp.position.set(side * (halfVisualW - 0.85), L.height - 0.08, z);
         maskGrp.visible = false;
         this.scene.add(maskGrp);
         this.oxygenMasks.push(maskGrp);
@@ -215,31 +248,25 @@ export class CabinScene {
     walkway.position.set(0, L.roofBounds.y - 0.02, 0.5);
     this.scene.add(walkway);
 
-    // 3. Side walls, window frames, open chrome overhead luggage racks & wings/engines
+    // 3. Metallic side walls with true circular porthole windows, raised chrome luggage racks & wings/engines
     for (const side of [-1, 1]) {
-      const wx = side * (L.width / 2 + 0.06);
-      const lower = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, L.length - 1.2), wallMat);
-      lower.position.set(wx, 0.475, 0.6);
-      const upper = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.82, L.length - 1.2), wallMat);
-      upper.position.set(wx, 2.24, 0.6);
-      this.scene.add(lower, upper);
+      const wx = side * (halfVisualW + 0.06);
+      const wall = buildMetallicPortholeWall(L, side, { wallMat, chromeMat, glassMat: portholeGlassMat });
+      this.scene.add(wall);
+      this.portholeDetails.push(...wall.userData.detailMeshes);
 
-      // Open overhead luggage shelf with chrome tubular rail (matching Demo screenshot!)
-      const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.06, 9.2), wallMat);
-      shelf.position.set(side * 1.48, 2.02, -0.5);
+      // Angled overhead cove-lit luggage fascia (matching ref P7 warm glowing ceiling coves)
+      const shelfDepth = 0.56;
+      const shelfX = side * (halfVisualW - shelfDepth * 0.5);
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(shelfDepth, 0.06, 9.2), wallMat);
+      shelf.position.set(shelfX, 2.16, -0.5);
+      shelf.rotation.z = side * 0.16;
+      const coveLight = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 9.0), lightPanelMat);
+      coveLight.position.set(side * (halfVisualW - shelfDepth + 0.04), 2.24, -0.5);
       const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 9.2, 8), chromeMat);
       rail.rotation.x = Math.PI / 2;
-      rail.position.set(side * 1.14, 2.14, -0.5);
-      this.scene.add(shelf, rail);
-
-      for (let z = -5.2; z <= 6.2; z += 1.45) {
-        if (side === -1 && z > 5.0 && z < 6.8) continue;
-        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.92, 0.46), wallMat);
-        pillar.position.set(wx, 1.39, z);
-        const trim = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.92, 0.08), darkMat);
-        trim.position.set(wx, 1.39, z + 0.24);
-        this.scene.add(pillar, trim);
-      }
+      rail.position.set(side * (halfVisualW - shelfDepth - 0.02), 2.26, -0.5);
+      this.scene.add(shelf, coveLight, rail);
 
       // Exterior Wings + Trash Jets Teal/Orange Turbofan Engines!
       const wing = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 2.85), wingMat);
@@ -261,69 +288,74 @@ export class CabinScene {
     }
 
     // Back bulkhead wall
-    const rearWall = new THREE.Mesh(new THREE.BoxGeometry(L.width, L.height, 0.16), wallMat);
+    const rearWall = new THREE.Mesh(new THREE.BoxGeometry(visualWidth, L.height, 0.16), wallMat);
     rearWall.position.set(0, L.height / 2, L.length / 2);
     this.scene.add(rearWall);
 
-    // Cockpit bulkhead walls (with central 1.04m open doorway)
+    // Cockpit bulkhead walls (with wide central doorway)
     for (const bw of L.bulkheadWalls) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(bw.width, L.height, bw.depth), trimMat);
       m.position.set(bw.x, L.height / 2, bw.z);
       this.scene.add(m);
     }
 
-    // Cockpit front frame (panoramic windshield)
-    const noseLower = new THREE.Mesh(new THREE.BoxGeometry(L.width, 1.02, 0.2), darkMat);
-    noseLower.position.set(0, 0.51, -7.45);
-    const noseTop = new THREE.Mesh(new THREE.BoxGeometry(L.width, 0.52, 0.2), darkMat);
-    noseTop.position.set(0, 2.4, -7.45);
-    const noseMidPillar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.28, 0.14), darkMat);
-    noseMidPillar.position.set(0, 1.6, -7.42);
+    // P4 Panoramic Cockpit Windshield Frame (lowered nose & raised header -> 60%+ clear sky/runway view!)
+    const noseLower = new THREE.Mesh(new THREE.BoxGeometry(visualWidth, 0.76, 0.2), darkMat);
+    noseLower.name = "cockpit-nose-lower";
+    noseLower.position.set(0, 0.38, -7.45);
+    const noseTop = new THREE.Mesh(new THREE.BoxGeometry(visualWidth, 0.36, 0.2), darkMat);
+    noseTop.name = "cockpit-nose-header";
+    noseTop.position.set(0, 2.48, -7.45);
+    const noseMidPillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.56, 0.1), darkMat);
+    noseMidPillar.position.set(0.28, 1.54, -7.42);
     this.scene.add(noseLower, noseTop, noseMidPillar);
 
-    // Authentic Teal-Blue Dashboard + Orange Glare-Shield Trim Lip!
-    const consoleMesh = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.94, 0.68), dashTealMat);
-    consoleMesh.position.set(0, 0.47, -6.98);
-    const dashLip = new THREE.Mesh(new THREE.BoxGeometry(3.36, 0.08, 0.72), accentOrange);
-    dashLip.position.set(0, 0.96, -6.96);
+    // Lowered Teal-Blue Dashboard + Orange Glare-Shield Lip (compact lower-third profile like P4/P6)
+    const consoleMesh = new THREE.Mesh(new THREE.BoxGeometry(Math.min(visualWidth - 0.3, 3.6), 0.74, 0.66), dashTealMat);
+    consoleMesh.name = "cockpit-console";
+    consoleMesh.position.set(0, 0.37, -6.98);
+    const dashLip = new THREE.Mesh(new THREE.BoxGeometry(Math.min(visualWidth - 0.26, 3.64), 0.06, 0.70), accentOrange);
+    dashLip.position.set(0, 0.76, -6.96);
     this.scene.add(consoleMesh, dashLip);
 
-    // Live Top Annunciator Warning Bar (STALL | FIRE | GEAR | AUTO | BELTS | FLAPS | BRAKE | POWER | DOOR)
+    // Live Top Annunciator Warning Bar (sits flush on glare-shield lip, never blocking runway sightline!)
     const annMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.92, 0.18),
+      new THREE.PlaneGeometry(1.86, 0.14),
       new THREE.MeshBasicMaterial({ map: this.annunciatorBar.tex })
     );
-    annMesh.position.set(0, 1.26, -6.78);
-    annMesh.rotation.x = -0.18;
+    annMesh.name = "cockpit-annunciator";
+    annMesh.position.set(0, 0.94, -6.82);
+    annMesh.rotation.x = -0.22;
     this.scene.add(annMesh);
 
     // Central NAV & Artificial Horizon Screen
     const screenMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.24, 0.62),
+      new THREE.PlaneGeometry(1.16, 0.54),
       new THREE.MeshBasicMaterial({ map: this.cockpitScreen.tex })
     );
-    screenMesh.position.set(0, 0.92, -6.62);
-    screenMesh.rotation.x = -0.26;
+    screenMesh.name = "cockpit-screen";
+    screenMesh.position.set(0, 0.74, -6.68);
+    screenMesh.rotation.x = -0.32;
     this.scene.add(screenMesh);
 
     // Left & Right Analog Round Dial Gauges (SPD & ALT)
     const spdMesh = new THREE.Mesh(
-      new THREE.CircleGeometry(0.16, 20),
+      new THREE.CircleGeometry(0.145, 20),
       new THREE.MeshBasicMaterial({ map: this.speedDial.tex })
     );
-    spdMesh.position.set(-0.88, 0.98, -6.63);
-    spdMesh.rotation.x = -0.24;
+    spdMesh.position.set(-0.84, 0.78, -6.69);
+    spdMesh.rotation.x = -0.28;
     const altMesh = new THREE.Mesh(
-      new THREE.CircleGeometry(0.16, 20),
+      new THREE.CircleGeometry(0.145, 20),
       new THREE.MeshBasicMaterial({ map: this.altDial.tex })
     );
-    altMesh.position.set(0.88, 0.98, -6.63);
-    altMesh.rotation.x = -0.24;
+    altMesh.position.set(0.84, 0.78, -6.69);
+    altMesh.rotation.x = -0.28;
     this.scene.add(spdMesh, altMesh);
 
-    // Chunky Cartoon Yoke with Brown Grips, Orange Caps & Cyan Pilot Hands!
+    // Chunky Cartoon Yoke with Brown Grips, Orange Caps & Cyan Pilot Hands (lowered cleanly below horizon!)
     this.yokeGroup = new THREE.Group();
-    this.yokeGroup.position.set(-0.42, 0.94, -6.54);
+    this.yokeGroup.position.set(-0.42, 0.76, -6.54);
     const yokeStem = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.34, 10), darkMat);
     yokeStem.rotation.x = Math.PI / 2;
     yokeStem.position.z = -0.15;
@@ -339,7 +371,6 @@ export class CabinScene {
       cap.rotation.z = sx * 0.18;
       this.yokeGroup.add(grip, cap);
     }
-    // Cyan pilot hands (only shown when seated in cockpit!)
     this.pilotHands = new THREE.Group();
     const cyanHandMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.38 });
     for (const sx of [-1, 1]) {
@@ -361,29 +392,68 @@ export class CabinScene {
     pSeat.position.set(-0.42, 0.44, -6.12);
     this.scene.add(pSeat);
 
-    // 4. 16 Passenger seats (red accent headrest + grey back + fold-down white tray table + armrests!)
+    // 4. Passenger seats — iconic burnt-orange cushions + cool light-grey shell + dark padded armrests (ref P6/P7)
+    const seatShellMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.42, metalness: 0.14 });
+    const seatOrangeMat = new THREE.MeshStandardMaterial({ color: 0xd95b26, roughness: 0.58 });
+    const seatHeadrestMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.46 });
     for (const s of L.seats) {
       const seatGroup = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.42, 0.52), cushionMat);
-      base.position.set(0, 0.21, 0);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.72, 0.13), seatBackMat);
-      back.position.set(0, 0.7, 0.22);
-      const topTrim = new THREE.Mesh(new THREE.BoxGeometry(0.53, 0.22, 0.14), seatRedMat);
-      topTrim.position.set(0, 0.96, 0.22);
-      // Fold-down white tray table on back of seat (visible as you walk down the cabin!)
+      const shellBase = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.56), seatShellMat);
+      shellBase.position.set(0, 0.14, 0);
+      const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.18, 0.50), seatOrangeMat);
+      cushion.position.set(0, 0.31, -0.02);
+      const backShell = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.74, 0.15), seatShellMat);
+      backShell.position.set(0, 0.68, 0.23);
+      const backPad = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.60, 0.08), seatOrangeMat);
+      backPad.position.set(0, 0.68, 0.16);
+      const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.22, 0.16), seatHeadrestMat);
+      headrest.position.set(0, 1.06, 0.21);
+      const headStripe = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.045, 0.165), seatOrangeMat);
+      headStripe.position.set(0, 0.96, 0.21);
       const tray = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.025), trayMat);
-      tray.position.set(0, 0.68, 0.295);
+      tray.position.set(0, 0.68, 0.31);
       const latch = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.025, 0.03), darkMat);
-      latch.position.set(0, 0.84, 0.298);
-      seatGroup.add(base, back, topTrim, tray, latch);
-      for (const ax of [-0.26, 0.26]) {
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.46), darkMat);
-        arm.position.set(ax, 0.48, 0.02);
+      latch.position.set(0, 0.84, 0.315);
+      seatGroup.add(shellBase, cushion, backShell, backPad, headrest, headStripe, tray, latch);
+      for (const ax of [-0.28, 0.28]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.11, 0.50), darkMat);
+        arm.position.set(ax, 0.49, 0.02);
         seatGroup.add(arm);
       }
+      seatGroup.scale.set(0.91, 1, 0.93);
       seatGroup.position.set(s.x, 0, s.z);
       this.scene.add(seatGroup);
     }
+
+    // Decorative cabin/cargo signs and floor; existing interactable anchors stay unchanged.
+    const crewSign = createItemLabelSprite("仅限机组 (一般情况下)", "rgba(30,41,59,0.88)", "#e2e8f0");
+    crewSign.scale.set(0.95, 0.24, 1);
+    crewSign.position.set(0, 2.28, -5.22);
+    this.scene.add(crewSign);
+
+    // "CARGO · 货舱" header placard above transition into rear cargo hold
+    const cargoSign = createItemLabelSprite("CARGO · 货舱", "rgba(30,41,59,0.9)", "#94a3b8");
+    cargoSign.scale.set(0.72, 0.19, 1);
+    cargoSign.position.set(0, 2.34, 4.95);
+    this.scene.add(cargoSign);
+
+    const cargoFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(visualWidth - 0.16, 2.6),
+      new THREE.MeshStandardMaterial({
+        map: createDiamondPlateTexture(),
+        roughness: 0.42,
+        metalness: 0.62,
+      })
+    );
+    cargoFloor.rotation.x = -Math.PI / 2;
+    cargoFloor.position.set(0, 0.008, 5.8);
+    this.scene.add(cargoFloor);
+
+    // Glowing green rear EXIT sign ("出口")
+    const exitSign = createItemLabelSprite("出口 EXIT", "rgba(20,83,45,0.92)", "#4ade80");
+    exitSign.scale.set(0.54, 0.18, 1);
+    exitSign.position.set(0, 2.34, L.length / 2 - 0.18);
+    this.scene.add(exitSign);
 
     // 5. Galley counters + Microwave + Fuse box
     for (const c of L.counters) {
@@ -411,8 +481,9 @@ export class CabinScene {
     fuseMesh.position.set(fb.x, fb.y, fb.z);
     this.scene.add(fuseMesh);
 
+    const doorX = -(halfVisualW + 0.02);
     this.cabinDoorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.98, 1.05), accentOrange);
-    this.cabinDoorMesh.position.set(-1.92, 1.0, 6.08);
+    this.cabinDoorMesh.position.set(doorX, 1.0, 6.08);
     this.scene.add(this.cabinDoorMesh);
 
     const ladder = new THREE.Group();
@@ -527,10 +598,9 @@ export class CabinScene {
       return null;
     }
     const activeSpecs = getCockpitButtonSpecs(this.allowedCockpitActions);
-    const origin = { x: -0.42, y: 1.48, z: -6.12 };
-    const camYaw = Math.max(-0.58, Math.min(0.58, self.yaw * 0.55));
-    const camPitch = Math.max(-0.88, Math.min(0.45, self.pitch));
-    const dir = getCameraForward(camYaw, camPitch);
+    const pose = getCockpitViewPose(self, snapshot.flight);
+    const origin = pose.origin;
+    const dir = getCameraForward(pose.yaw, pose.pitch);
     const hit = pickCenterRayTarget(origin, dir, activeSpecs, {
       maxReach: 1.35,
       maxAngleRad: 0.2,
@@ -806,6 +876,8 @@ export class CabinScene {
 
     // 9. Camera positioning
     if (selfPlayer) {
+      const nextFov = selfPlayer.piloting ? 74 : 72;
+      if (this.camera.fov !== nextFov) { this.camera.fov = nextFov; this.camera.updateProjectionMatrix(); }
       this.pilotHands.visible = Boolean(selfPlayer.piloting);
       const rolloutShake = snapshot.phase === "rollout" && f.speedKmh > 25 ? (f.bellyLanding ? 0.06 : 0.022) : 0;
       const shake =
@@ -823,12 +895,18 @@ export class CabinScene {
         );
         this.camera.lookAt(0, 1.5, 0);
       } else if (selfPlayer.piloting) {
-        this.camera.position.set(-0.42 + sx, 1.48 + sy, -6.12);
+        const pose = getCockpitViewPose(selfPlayer, f);
+        const targetRoll = THREE.MathUtils.degToRad(-(f.rollDeg || 0) * 0.14);
+        this._pilotRollVis += (targetRoll - this._pilotRollVis) * Math.min(1, dt * 8);
+        this.camera.position.set(pose.origin.x + sx, pose.origin.y + sy, pose.origin.z);
         this.camera.rotation.order = "YXZ";
-        this.camera.rotation.y = Math.max(-0.58, Math.min(0.58, selfPlayer.yaw * 0.55));
-        this.camera.rotation.x = Math.max(-0.88, Math.min(0.45, selfPlayer.pitch));
+        this.camera.rotation.y = pose.yaw;
+        this.camera.rotation.x = pose.pitch;
+        this.camera.rotation.z = this._pilotRollVis;
         this.getCenterAimedCockpitButton(snapshot, selfId);
       } else {
+        this._pilotRollVis = 0;
+        this.camera.rotation.z = 0;
         const eyeY = selfPlayer.y + (selfPlayer.crouching ? 1.05 : 1.56);
         this.camera.position.set(selfPlayer.x + sx, eyeY + sy, selfPlayer.z);
         this.camera.rotation.order = "YXZ";

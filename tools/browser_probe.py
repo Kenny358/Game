@@ -150,7 +150,11 @@ async def application(scope, receive, send):
             image = base64.b64decode(payload["png"].split(",", 1)[1], validate=True)
             if not image.startswith(b"\x89PNG\r\n\x1a\n"): raise ValueError()
         except (ValueError, KeyError, TypeError): return await respond(send, 400, b"Invalid local image")
-        (directory / f"frame-{payload['self']}.png").write_bytes(image)
+        label = payload.get("label", "")
+        if label and (not isinstance(label, str) or not re.fullmatch(r"[a-z0-9-]{1,40}", label)):
+            return await respond(send, 400, b"Invalid image label")
+        suffix = "-" + label if label else ""
+        (directory / f"frame-{payload['self']}{suffix}.png").write_bytes(image)
         return await respond(send, 200, b"ok")
     if path == "/__probe__/report" and scope["method"] == "POST":
         headers = dict(scope.get("headers", []))

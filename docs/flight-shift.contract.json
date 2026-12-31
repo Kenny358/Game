@@ -1,0 +1,344 @@
+{
+  "revision": "flight-shift-v1.0",
+  "protocol": 5,
+  "roomGame": "flight_shift",
+  "mode": "cloud-flight",
+  "releaseFlag": "HUB_FLIGHT_V5_ENABLED",
+  "defaultEnabled": false,
+  "drivingBase": "flight-v2.0",
+  "layout": {
+    "width": 5.0,
+    "length": 15.0,
+    "radius": 0.23,
+    "speed": 2.25,
+    "height": 2.65
+  },
+  "routeId": "flatville",
+  "routeDistanceKm": 12,
+  "inputFields": [
+    "forward",
+    "pilotBrake",
+    "pilotPitch",
+    "pilotRoll",
+    "pilotThrottle",
+    "pitch",
+    "runId",
+    "seq",
+    "strafe",
+    "type",
+    "yaw"
+  ],
+  "actions": {
+    "grab": {
+      "fields": [
+        "actionId",
+        "item",
+        "runId",
+        "type"
+      ]
+    },
+    "drop": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "give": {
+      "fields": [
+        "actionId",
+        "runId",
+        "target",
+        "type"
+      ]
+    },
+    "enter_cockpit": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "leave_cockpit": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "toggle_door": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "toggle_autopilot": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "toggle_gear": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "restart_flight": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "repair_hazard": {
+      "fields": [
+        "actionId",
+        "hazardId",
+        "runId",
+        "type"
+      ]
+    },
+    "microwave": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "serve_passenger": {
+      "fields": [
+        "actionId",
+        "runId",
+        "targetId",
+        "type"
+      ]
+    }
+  },
+  "capabilities": {
+    "driving": true,
+    "maintenance": true,
+    "meals": true,
+    "crewModels": false,
+    "revision": "flight-shift-v1.0"
+  },
+  "inventory": {
+    "coffee": "coffee",
+    "water": "bottle",
+    "pillow": "pillow",
+    "wrench": "wrench",
+    "meal_1": "meal|hot_meal",
+    "meal_2": "meal|hot_meal"
+  },
+  "itemLocations": [
+    "world",
+    "held",
+    "microwave",
+    "served"
+  ],
+  "hazard": {
+    "id": "leak_1",
+    "kind": "cabin_leak",
+    "label": "客舱管路漏水",
+    "tool": "wrench",
+    "toolLabel": "扳手",
+    "x": 0.55,
+    "y": 0.6,
+    "z": 2.75,
+    "reach": 2.0,
+    "hullDps": 0.2
+  },
+  "triggerCruiseSec": 10.0,
+  "hazardLimit": 1,
+  "maintenanceFields": {
+    "state": "waiting|active|repaired|ended",
+    "planned": "1",
+    "spawned": "0|1",
+    "repaired": "0|1",
+    "cruiseSec": "effective unpaused cruise seconds [0,10]",
+    "triggerSec": "10"
+  },
+  "repairPolicy": "Only connected non-pilot, in cruise or approach, unpaused, active leak_1, holding owned wrench, horizontal range <=2m, facing dot >=.25 and clear line of sight. Instant server transaction; tool retained; duplicate is ALREADY_REPAIRED.",
+  "newErrors": [
+    "MAINTENANCE_NOT_OPEN",
+    "MAINTENANCE_PAUSED",
+    "HAZARD_NOT_FOUND",
+    "WRONG_TOOL",
+    "ALREADY_REPAIRED",
+    "SERVICE_NOT_OPEN",
+    "SERVICE_PAUSED",
+    "SERVICE_CLOSED",
+    "MICROWAVE_BUSY",
+    "MICROWAVE_EMPTY",
+    "ITEM_TAKEN",
+    "WRONG_ITEM",
+    "NOT_HOT",
+    "ALREADY_SERVED"
+  ],
+  "lifecycle": "All timers and damage stop on pause/debrief; 10s disconnect grace; recoverable drops. Host-only debrief restart resets inventory, heated/location/owner, passengers, oven, service latch, maintenance, mission and runId. Old-run packets rejected. Single-instance in-memory run, no durable run restoration.",
+  "reportFields": [
+    "maintenanceEnabled",
+    "hazardsFixed",
+    "hazardsTotal",
+    "plannedHazards",
+    "serviceEnabled",
+    "servedCount",
+    "targetServeCount",
+    "missionEnabled",
+    "missionState",
+    "missionComplete"
+  ],
+  "grading": "Unchanged driving grade and outcome. Whole-mission completion additionally requires one repair and two hot meals; never masks a failed flight. No economy.",
+  "disabled": [
+    "slap",
+    "throw",
+    "use_tool",
+    "jump",
+    "toggle_seatbelt",
+    "select_route",
+    "buy_auto_mop",
+    "overboard",
+    "weather",
+    "economy"
+  ],
+  "maxPlayers": 3,
+  "recommendedPlayers": [
+    2,
+    3
+  ],
+  "soloPracticeAllowed": true,
+  "initialItems": [
+    {
+      "id": "coffee",
+      "kind": "coffee",
+      "name": "热咖啡",
+      "x": -1.78,
+      "y": 0.99,
+      "z": 4.1,
+      "category": "tool",
+      "color": "#facc15"
+    },
+    {
+      "id": "water",
+      "kind": "bottle",
+      "name": "瓶装水",
+      "x": 1.78,
+      "y": 0.99,
+      "z": 4.38,
+      "category": "tool",
+      "color": "#38bdf8"
+    },
+    {
+      "id": "pillow",
+      "kind": "pillow",
+      "name": "抱枕",
+      "x": -1.78,
+      "y": 0.99,
+      "z": 4.7,
+      "category": "tool",
+      "color": "#a78bfa"
+    },
+    {
+      "id": "wrench",
+      "kind": "wrench",
+      "name": "维修扳手",
+      "x": 1.82,
+      "y": 1.02,
+      "z": 3.92,
+      "category": "tool",
+      "color": "#94a3b8"
+    },
+    {
+      "id": "meal_1",
+      "kind": "meal",
+      "name": "冷餐盒 1",
+      "x": 1.78,
+      "y": 0.99,
+      "z": 4.7,
+      "category": "service",
+      "color": "#93c5fd"
+    },
+    {
+      "id": "meal_2",
+      "kind": "meal",
+      "name": "冷餐盒 2",
+      "x": -1.78,
+      "y": 0.99,
+      "z": 5.25,
+      "category": "service",
+      "color": "#93c5fd"
+    }
+  ],
+  "heatSeconds": 10,
+  "passengers": [
+    {
+      "id": "pax_1",
+      "name": "林旅客",
+      "seatLabel": "3C",
+      "x": 1.45,
+      "y": 1.18,
+      "z": 0.1,
+      "reach": 1.85
+    },
+    {
+      "id": "pax_2",
+      "name": "陈旅客",
+      "seatLabel": "2B",
+      "x": -1.45,
+      "y": 1.18,
+      "z": -1.8,
+      "reach": 1.85
+    }
+  ],
+  "stations": {
+    "pilotSeat": {
+      "id": "pilot_seat",
+      "name": "驾驶位",
+      "x": -0.42,
+      "y": 0.95,
+      "z": -6.15,
+      "reach": 2.05
+    },
+    "cabinDoor": {
+      "id": "cabin_door",
+      "name": "登机舱门",
+      "x": -2.32,
+      "y": 1.15,
+      "z": 6.1,
+      "reach": 2.2
+    },
+    "microwave": {
+      "id": "microwave",
+      "name": "配餐微波炉",
+      "x": 1.8,
+      "y": 1.22,
+      "z": 5.32,
+      "reach": 2.05
+    }
+  },
+  "serviceFields": {
+    "window": "preflight|open|paused|closed",
+    "ordersTotal": "2",
+    "completed": "integer [0,2]"
+  },
+  "microwaveFields": {
+    "state": "idle|cooking|ready",
+    "timer": "[0,10] effective seconds",
+    "remainingSec": "10-timer when cooking, otherwise 0",
+    "durationSec": "10",
+    "itemId": "meal_1|meal_2|null"
+  },
+  "missionFields": {
+    "state": "preflight|active|complete|incomplete|failed",
+    "landed": "boolean, true only safe runway debrief",
+    "repaired": "0|1",
+    "served": "integer [0,2]",
+    "targetRepairs": "1",
+    "targetMeals": "2"
+  },
+  "windowPolicy": "Heating and serving only cruise, unpaused, before first approach. First approach closes permanently, even after go-around. Cooking then freezes. Ready retrieval allowed unpaused in any non-debrief phase. No meal duplication or restock.",
+  "missionPolicy": "preflight during boarding/takeoff; active during cruise/approach/rollout; complete only debrief runway outcome plus repaired=1 and served=2; runway with missing tasks is incomplete; any failed flight outcome is failed. Driving grade retained independently."
+}

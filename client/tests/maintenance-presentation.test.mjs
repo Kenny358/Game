@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { createItemMesh } from "../cabin3d/src/render/ItemFactory.js";
 import { normalizeMaintenanceState } from "../cabin3d/src/net/MaintenanceState.js";
 import { AircraftMinimap } from "../cabin3d/src/ui/AircraftMinimap.js";
+import {normalizeShiftState} from '../cabin3d/src/net/ShiftState.js';
 import { HudController } from "../cabin3d/src/ui/HudController.js";
 
 const fixture = (name) =>
@@ -214,4 +215,21 @@ test("HudController renders free-role shared task board & piloting dataset clean
 
     hud.dispose();
   });
+});
+
+// P5 shares the same pause semantics; a reserved pilot seat is not vacant.
+test('P5 input pause uses the actual pilot reason in the shared board',()=>{
+ withFakeDom(({ids})=>{
+  const raw=JSON.parse(fs.readFileSync(new URL('./fixtures/flight-shift/paused.json',import.meta.url)));
+  raw.flight.pauseReason='pilot_unresponsive';raw.players.find(p=>p.id===raw.flight.pilotId).connected=true;
+  const hud=new HudController();hud.setMode('cloud-flight',{roomCode:'P5',layout});hud.setNetStatus({connected:true,label:'connected'});
+  hud.update(normalizeShiftState(raw),202,null,0);
+  const text=ids.get('task-list').children.map(r=>r.children.map(c=>c.textContent).join(' ')).join(' | ');
+  assert.match(text,/驾驶输入中断/);assert.doesNotMatch(text,/驾驶席为空/);
+  const held=JSON.parse(fs.readFileSync(new URL('./fixtures/flight-shift/cold-held.json',import.meta.url)));
+  held.phase='cruise';held.mission.state='active';held.flight.paused=true;held.service.window='paused';
+  hud.update(normalizeShiftState(held),202,null,0);assert.match(ids.get('held-item').textContent,/配餐暂停/);
+  held.phase='approach';held.flight.paused=false;held.service.window='closed';
+  hud.update(normalizeShiftState(held),202,null,0);assert.match(ids.get('held-item').textContent,/已结束/);hud.dispose();
+ });
 });

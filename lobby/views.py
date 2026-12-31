@@ -15,7 +15,7 @@ from django.views.decorators.http import require_GET, require_POST, require_http
 from .forms import PilotLoginForm, PilotPasswordForm
 from .models import Membership, Room, RoomBan, room_code
 from .services import current_seat, limited, mutation, room_snapshot
-from cabin.protocol import game_spec
+from cabin.protocol import game_spec, max_players
 
 
 def invalidate_cabin(room_id):
@@ -83,7 +83,8 @@ def home(request):
         return redirect("room", room_id=seat.room_id)
     return render(request, "lobby/home.html", {"flight_v2_enabled": settings.HUB_FLIGHT_V2_ENABLED,
                                                "coop_enabled": settings.HUB_COOP_ENABLED,
-                                               "maintenance_enabled": settings.HUB_FLIGHT_V4_ENABLED})
+                                               "maintenance_enabled": settings.HUB_FLIGHT_V4_ENABLED,
+                                               "shift_enabled": settings.HUB_FLIGHT_V5_ENABLED})
 
 
 @login_required
@@ -130,7 +131,7 @@ def join_room(request, code=""):
         if seat:
             return redirect("room", room_id=seat.room_id)
         room = Room.objects.filter(code=code, state="waiting", locked=False, expires_at__gt=timezone.now()).first()
-        if not room or RoomBan.objects.filter(room=room, user=request.user).exists() or room.seats.count() >= 6:
+        if not room or RoomBan.objects.filter(room=room, user=request.user).exists() or room.seats.count() >= max_players(room.game):
             return render(request, "lobby/join.html", {"code": code, "error": "房间不可加入，请检查邀请或联系房主。"}, status=404)
         Membership.objects.create(room=room, user=request.user)
         room.seats.update(ready=False)

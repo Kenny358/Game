@@ -34,7 +34,7 @@ if (room) {
       if (JSON.stringify(initialIds) !== JSON.stringify(state.players.map(p => p.id))) {
         stopped = true; window.location.reload(); return;
       }
-      document.getElementById("crew-count").textContent = `${state.players.length} / 6 已登机`;
+      document.getElementById("crew-count").textContent = `${state.players.length} / ${state.capacity || 6} 已登机`;
       document.getElementById("room-code").textContent = state.code;
       document.getElementById("room-lock").textContent = state.locked ? "房间已锁定" : "持码成员可加入";
       document.getElementById("invite-link").value = `${window.location.origin}/join/${state.code}/`;

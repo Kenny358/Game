@@ -692,7 +692,7 @@ export class CabinScene {
 
     updateCoopCabin(this, snapshot, dt);
     if (this.toolStationSign) {
-      this.toolStationSign.visible = snapshot.protocol === 4 && f.maintenanceEnabled === true;
+      this.toolStationSign.visible = [4,5].includes(snapshot.protocol) && f.maintenanceEnabled === true;
     }
 
     // Live cockpit instruments!
@@ -752,7 +752,7 @@ export class CabinScene {
         this.passengerRigs.set(pax.id, rig);
       }
       updatePassengerRig(rig, pax, this.timeSec);
-      if (snapshot.protocol === 3) rig.bubble.scale.set(.55, .22, 1);
+      if ([3,5].includes(snapshot.protocol)) rig.bubble.scale.set(.55, .22, 1);
     }
     for (const [id, rig] of this.passengerRigs.entries()) {
       if (!seenPax.has(id)) {
@@ -798,10 +798,10 @@ export class CabinScene {
     const seenItems = new Set();
     let focusedItem = null;
     for (const it of snapshot.items) {
-      if (it.owner !== null || ((snapshot.protocol === 3 || snapshot.protocol === 4) && it.location !== 'world')) continue;
+      if (it.owner !== null || (([3,5].includes(snapshot.protocol) || [4,5].includes(snapshot.protocol)) && it.location !== 'world')) continue;
       seenItems.add(it.id);
       let mesh = this.itemMeshes.get(it.id);
-      const itemKey = snapshot.protocol === 3 ? `${it.kind}:${it.heated ? 1 : 0}:${it.name || ""}` : null;
+      const itemKey = [3,5].includes(snapshot.protocol) ? `${it.kind}:${it.heated ? 1 : 0}:${it.name || ""}` : null;
       if (mesh && itemKey !== null && mesh.userData.coopItemKey !== itemKey) {
         this.scene.remove(mesh);
         disposeObject3D(mesh);
@@ -811,7 +811,7 @@ export class CabinScene {
         mesh = createItemMesh(it.kind, it.color);
         if (itemKey !== null) mesh.userData.coopItemKey = itemKey;
         if (it.kind === "wrench" || it.category === "tool" || it.category === "gag" || it.category === "service") {
-          const meal = snapshot.protocol === 3 && /^meal_[12]$/.test(it.id);
+          const meal = [3,5].includes(snapshot.protocol) && /^meal_[12]$/.test(it.id);
           const isWrench = it.kind === "wrench";
           const accent = meal ? (it.heated ? "#fb923c" : "#93c5fd") : (isWrench || it.category === "tool") ? "#facc15" : it.category === "gag" ? "#f472b6" : "#38bdf8";
           const text = meal ? `${it.heated ? "🔥" : "🧊"} ${it.name}` : isWrench ? `🔧 ${it.name || "维修扳手"}` : it.name;

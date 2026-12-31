@@ -10,7 +10,7 @@ export function cockpitStatus(snapshot) {
 }
 
 export function maintenancePresentation(snapshot,selfId) {
-  if(snapshot?.protocol!==4||snapshot.capabilities?.revision!=='flight-maintenance-v1.0'
+  if(!((snapshot?.protocol===4&&snapshot.capabilities?.revision==='flight-maintenance-v1.0')||(snapshot?.protocol===5&&snapshot.capabilities?.revision==='flight-shift-v1.0'))
       ||snapshot.capabilities.maintenance!==true||snapshot.flight?.maintenanceEnabled!==true||!snapshot.maintenance)return null;
   const m=snapshot.maintenance,f=snapshot.flight,self=snapshot.players?.find(p=>p.id===selfId);
   const tool=snapshot.items?.find(i=>i.id==='wrench'),holder=snapshot.players?.find(p=>p.id===tool?.owner);

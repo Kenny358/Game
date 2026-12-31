@@ -15,7 +15,7 @@ async function bootstrap() {
   // Invalid embedded configuration must fail visibly, never fall back to a local game.
   const cabinCfg = cloud ? JSON.parse(embedded.textContent) : null;
   if (cloud) startupStage("config");
-  const cloudFlight = cloud && [2, 3, 4].includes(cabinCfg.protocol);
+  const cloudFlight = cloud && [2, 3, 4, 5].includes(cabinCfg.protocol);
   const mode = cloud ? (cloudFlight ? "cloud-flight" : "cloud-training") : "local";
   const config = await loadGameConfig();
   if (cloud) applyServerLayout(config, cabinCfg.layout);
@@ -204,7 +204,7 @@ async function bootstrap() {
       hud.update(snapshot, selfId, hint, charge);
       const count = snapshot.players.filter((p) => p.connected).length;
       const summary = document.getElementById("cloud-summary");
-      const nextSummary = `${count} / 6 人在线 · ${snapshot.transfers} 次成功递交 · ${fps || "—"} FPS`;
+      const nextSummary = `${count} / ${cabinCfg?.maxPlayers || 6} 人在线 · ${snapshot.transfers} 次成功递交 · ${fps || "—"} FPS`;
       if (summary && nextSummary !== summaryText) { summary.textContent = nextSummary; summaryText = nextSummary; }
       try { scene.render(snapshot, selfId, charge, dt, hint?.type === "grab" ? hint.item : null); }
       catch (error) {

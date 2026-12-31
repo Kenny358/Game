@@ -26,7 +26,7 @@ export function flightGiveHint(snapshot, selfId) {
     .sort((a,b) => Math.hypot(a.x-self.x,a.z-self.z)-Math.hypot(b.x-self.x,b.z-self.z))[0];
   if (!other) return null;
   const heldItem = snapshot.items?.find(it => it.id === self.held) || null;
-  const meals = snapshot.protocol === 3 && snapshot.capabilities?.meals === true && snapshot.flight?.serviceEnabled === true;
+  const meals = [3,5].includes(snapshot.protocol) && snapshot.capabilities?.meals === true && snapshot.flight?.serviceEnabled === true;
   const isMealId = (id) => /^meal_\d+$/.test(id || "");
   if (meals && heldItem && isMealId(heldItem.id)) {
     const tag = heldItem.heated ? "🔥 " : "🧊 ";
@@ -46,10 +46,10 @@ export function flightInteraction(snapshot, selfId, layout, scene) {
     return {type:"hint",label:"Shift 加油门 · W 压低 / S 拉起 · P 自动驾驶 · L 起落架"};
   }
   const candidates = [];
-  const meals = snapshot.protocol === 3 && snapshot.capabilities.meals === true && f.serviceEnabled === true;
+  const meals = [3,5].includes(snapshot.protocol) && snapshot.capabilities.meals === true && f.serviceEnabled === true;
   const isMealId = id => /^meal_[12]$/.test(id || "");
   const heldItem = self.held ? snapshot.items.find(it => it.id === self.held) || null : null;
-  if (snapshot.protocol === 4 && snapshot.capabilities.maintenance === true && !f.paused
+  if ([4,5].includes(snapshot.protocol) && snapshot.capabilities.maintenance === true && !f.paused
       && ['cruise','approach'].includes(snapshot.phase) && enabled('repair_hazard')) {
     for (const h of snapshot.hazards || []) {
       if (facing(self,h,h.reach) && visibleStation(self,h,layout.colliders))

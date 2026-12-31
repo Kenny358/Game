@@ -1,4 +1,5 @@
 /** Cloud V1 adapter. Server snapshots remain authoritative. */
+import {normalizeShiftState,validateShiftLayout,SHIFT_ACTIONS} from "./ShiftState.js";
 import { BaseTransport } from "./Transport.js";
 import { normalizeCoopState } from "./CoopState.js";
 import { normalizeFlightState, FLIGHT_ACTIONS } from "./FlightState.js";
@@ -16,8 +17,8 @@ export class SocketTransport extends BaseTransport {
     this.ticketTimeoutMs = options.ticketTimeoutMs ?? 20000;
     this.selfId = cabinConfig.self;
     this.protocol = cabinConfig.protocol ?? (cabinConfig.mode === "cloud-flight" ? 2 : 1);
-    if ([3,4].includes(this.protocol) && cabinConfig.mode !== "cloud-flight") throw new Error("实验房配置不兼容");
-    if (![1, 2, 3, 4].includes(this.protocol) || (cabinConfig.mode && cabinConfig.mode !== (this.protocol !== 1 ? "cloud-flight" : "cloud-training"))) throw new Error("房间与客户端版本不兼容");
+    if ([3,4,5].includes(this.protocol) && cabinConfig.mode !== "cloud-flight") throw new Error("实验房配置不兼容");
+    if (![1, 2, 3, 4, 5].includes(this.protocol) || (cabinConfig.mode && cabinConfig.mode !== (this.protocol !== 1 ? "cloud-flight" : "cloud-training"))) throw new Error("房间与客户端版本不兼容");
     this.nextActionId = 1;
     this.pendingActions = new Map();
     this.ws = null;
@@ -97,8 +98,8 @@ export class SocketTransport extends BaseTransport {
           if (msg.protocol !== this.protocol || msg.self !== this.selfId || !msg.layout || !Array.isArray(msg.state?.players) || !Array.isArray(msg.state?.items)) {
             fail("机舱数据或版本不兼容，请刷新重试"); return;
           }
-          if (this.protocol === 4) {
-            try { validateMaintenanceLayout(msg.layout); }
+          if ([4,5].includes(this.protocol)) {
+            try { (this.protocol===5?validateShiftLayout:validateMaintenanceLayout)(msg.layout); }
             catch (error) { fail(error.message); return; }
           }
           this.layout = msg.layout;
@@ -142,7 +143,7 @@ export class SocketTransport extends BaseTransport {
   }
 
   _clearTimers() { clearTimeout(this.connectTimer); clearInterval(this.pingTimer); }
-  _roomLabel() { return `${this.protocol === 4 ? "维修实验" : this.protocol === 3 ? "配餐实验" : this.protocol === 2 ? "短途航班" : "云端训练"} · 房间 ${this.cabinConfig.code}`; }
+  _roomLabel() { return `${this.protocol === 5 ? "合作短航班" : this.protocol === 4 ? "维修实验" : this.protocol === 3 ? "配餐实验" : this.protocol === 2 ? "短途航班" : "云端训练"} · 房间 ${this.cabinConfig.code}`; }
 
   _startPing() {
     const ping = () => {
@@ -184,7 +185,7 @@ export class SocketTransport extends BaseTransport {
   sendAction(packet) {
     if (!this.canSendInput()) return false;
     if (this.protocol !== 1) {
-      if (!(this.protocol === 4 ? MAINTENANCE_ACTIONS : FLIGHT_ACTIONS).has(packet.type) || !this.lastSnapshot.capabilities.actions.includes(packet.type)
+      if (!(this.protocol === 5 ? SHIFT_ACTIONS : this.protocol === 4 ? MAINTENANCE_ACTIONS : FLIGHT_ACTIONS).has(packet.type) || !this.lastSnapshot.capabilities.actions.includes(packet.type)
           || this.pendingActions.size >= 64 || this.nextActionId >= 2**31) return false;
       const command = { type: packet.type, actionId: this.nextActionId, runId: this.lastSnapshot.runId };
       if (packet.type === "grab") { if (typeof packet.item !== "string") return false; command.item = packet.item; }
@@ -271,6 +272,7 @@ export class SocketTransport extends BaseTransport {
   }
 
   _normalizeState(raw) {
+    if (this.protocol === 5) return normalizeShiftState(raw);
     if (this.protocol === 4) return normalizeMaintenanceState(raw);
     if (this.protocol === 3) return normalizeCoopState(raw);
     if (this.protocol === 2) return normalizeFlightState(raw);

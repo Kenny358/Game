@@ -15,7 +15,8 @@ from .auth import digest
 from .layout import public_layout
 from .flight_layout import public_flight_layout
 from .maintenance_layout import public_maintenance_layout
-from .protocol import game_spec
+from .protocol import game_spec, max_players
+from .shift_world import public_shift_layout
 from django.http import Http404
 
 
@@ -32,7 +33,7 @@ def cabin_view(request, room_id):
             spec = game_spec(seat.room.game)
         except ValueError:
             raise Http404
-    if spec["protocol"] in {2, 3, 4} and request.GET.get("client") == "legacy":
+    if spec["protocol"] in {2, 3, 4, 5} and request.GET.get("client") == "legacy":
         return JsonResponse({"error": "旧客户端仅支持 V1 训练房。"}, status=409)
     template = "cabin/cabin_legacy.html" if request.GET.get("client") == "legacy" else "cabin/cabin.html"
     return render(request, template, {"room": seat.room, "config": {
@@ -40,7 +41,8 @@ def cabin_view(request, room_id):
         "self": request.user.pk, "ticketUrl": f"/rooms/{room_id}/cabin/ticket/",
         "socketPath": f"/ws/cabin/{room_id}/", "roomUrl": f"/rooms/{room_id}/",
         "mode": spec["mode"], "protocol": spec["protocol"], "hostId": seat.room.host_id,
-        "layout": public_maintenance_layout() if spec["protocol"] == 4 else public_flight_layout() if spec["protocol"] in {2, 3} else public_layout(),
+        "maxPlayers": max_players(seat.room.game),
+        "layout": public_shift_layout() if spec["protocol"] == 5 else public_maintenance_layout() if spec["protocol"] == 4 else public_flight_layout() if spec["protocol"] in {2, 3} else public_layout(),
     }})
 
 

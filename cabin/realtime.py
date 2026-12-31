@@ -17,6 +17,7 @@ from .flight_layout import public_flight_layout
 from .flight_world import FlightWorld
 from .coop_world import CoopWorld
 from .maintenance_world import MaintenanceWorld
+from .shift_world import ShiftWorld, public_shift_layout
 from .maintenance_layout import public_maintenance_layout
 from .protocol import game_spec, ACTION_FIELDS
 
@@ -28,8 +29,8 @@ class RoomRuntime:
     def __init__(self, room_id, game="flight", host_id=None):
         self.room_id, self.game, self.peers = room_id, game, {}
         self.protocol = game_spec(game)["protocol"]
-        self.world = MaintenanceWorld(host_id) if self.protocol == 4 else CoopWorld(host_id) if self.protocol == 3 else FlightWorld(host_id) if self.protocol == 2 else World()
-        self.layout = public_maintenance_layout() if self.protocol == 4 else public_flight_layout() if self.protocol in {2, 3} else public_layout()
+        self.world = ShiftWorld(host_id) if self.protocol == 5 else MaintenanceWorld(host_id) if self.protocol == 4 else CoopWorld(host_id) if self.protocol == 3 else FlightWorld(host_id) if self.protocol == 2 else World()
+        self.layout = public_shift_layout() if self.protocol == 5 else public_maintenance_layout() if self.protocol == 4 else public_flight_layout() if self.protocol in {2, 3} else public_layout()
         self.loop = asyncio.get_running_loop()
         self.invalidated = False
         self.last_used = time.monotonic()
@@ -216,7 +217,7 @@ class CabinConsumer(AsyncWebsocketConsumer):
             return
         if packet.get("type") == "input":
             if not self.runtime.world.input(self.user.pk, packet, now):
-                if self.runtime.protocol in {2, 3, 4}:
+                if self.runtime.protocol in {2, 3, 4, 5}:
                     code = "STALE_RUN" if packet.get("runId") != self.runtime.world.run_id else "INPUT_INVALID"
                     self.queue_event(self.runtime.world.result(packet, False, code, "输入无效，请等待同步或重新连接。"))
                 else:
@@ -227,7 +228,7 @@ class CabinConsumer(AsyncWebsocketConsumer):
             if type(timestamp) in (int, float) and 0 <= timestamp < 10**16:
                 self.queue_event({"type": "pong", "time": timestamp})
             return
-        if self.runtime.protocol in {2, 3, 4}:
+        if self.runtime.protocol in {2, 3, 4, 5}:
             self.flight_action(packet, now)
             return
         while self.actions and now - self.actions[0] > 1:

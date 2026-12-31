@@ -4,7 +4,7 @@ import { createBubbleSprite, updateBubbleSprite } from "./TextureFactory.js";
 
 export function computeCoopMicrowaveVisual(snapshot) {
   const enabled =
-    snapshot?.protocol === 3 &&
+    [3,5].includes(snapshot?.protocol) &&
     snapshot?.capabilities?.meals === true &&
     snapshot?.flight?.serviceEnabled === true;
 

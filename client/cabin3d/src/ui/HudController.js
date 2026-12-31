@@ -231,6 +231,7 @@ export class HudController {
 
     const isTraining = this.mode === "cloud-training";
     document.getElementById('maintenance-controls')?.classList.add('hidden');
+    document.getElementById('shift-controls')?.classList.add('hidden');
     const isCloudFlight = this.mode === "cloud-flight";
     const isCloud = isTraining || isCloudFlight;
     if (meta.layout) this.minimap.setLayout(meta.layout);
@@ -423,14 +424,16 @@ export class HudController {
 
   _updateCloudFlight(snapshot, selfId, hint) {
     const f = snapshot.flight || {};
-    const maintenance = snapshot.protocol === 4 && snapshot.capabilities?.maintenance === true && f.maintenanceEnabled === true;
+    const maintenance = [4,5].includes(snapshot.protocol) && snapshot.capabilities?.maintenance === true && f.maintenanceEnabled === true;
     if (document.body?.dataset) document.body.dataset.maintenance = String(maintenance);
-    document.getElementById('maintenance-controls')?.classList.toggle('hidden', !maintenance);
+    document.getElementById('maintenance-controls')?.classList.toggle('hidden', !maintenance || snapshot.protocol===5);
     if (maintenance && this.el.sidePanelTitle) this.el.sidePanelTitle.textContent = '📋 共享任务板 · 自由协作';
-    const coopMeals = snapshot.protocol === 3 && snapshot.capabilities?.meals === true && f.serviceEnabled === true;
+    const coopMeals = [3,5].includes(snapshot.protocol) && snapshot.capabilities?.meals === true && f.serviceEnabled === true;
     if (document.body?.dataset && document.body.dataset.coopMeals !== String(coopMeals)) document.body.dataset.coopMeals = String(coopMeals);
     if (coopMeals && this.el.sidePanelTitle) this.el.sidePanelTitle.textContent = '📋 共享任务板 · 配餐协作';
-    document.getElementById('coop-controls')?.classList.toggle('hidden', !coopMeals);
+    document.getElementById('coop-controls')?.classList.toggle('hidden', !coopMeals || snapshot.protocol===5);
+    document.getElementById('shift-controls')?.classList.toggle('hidden', snapshot.protocol!==5);
+    if(snapshot.protocol===5&&this.el.sidePanelTitle)this.el.sidePanelTitle.textContent='📋 完整短航班 · 共享任务';
     const players = snapshot.players || [];
     const items = snapshot.items || [];
     const selfPlayer = players.find((p) => p.id === selfId);
@@ -492,13 +495,18 @@ export class HudController {
       } else if (heldObj) {
         const isMeal = coopMeals && /^meal_[12]$/.test(heldObj.id);
         const isWrench = maintenance && heldObj.kind === "wrench";
-        this.el.heldItem.textContent = isMeal
+        const shiftMealHint=isMeal&&snapshot.protocol===5
+          ? snapshot.phase==='debrief' ? `${heldObj.name} · 本趟已结束`
+            : f.paused ? `${heldObj.name} · 配餐暂停，等待恢复驾驶 · [G] 递交 · [Q] 放下`
+            : snapshot.service?.window==='closed' ? `${heldObj.name} · 配餐窗口已结束 · [Q] 放下` : null
+          : null;
+        this.el.heldItem.textContent = shiftMealHint || (isMeal
           ? heldObj.heated
             ? `🔥 ${heldObj.name}（热餐） · [E] 送给未服务乘客 · [G] 递交队友 · [Q] 放下`
             : `🧊 ${heldObj.name}（冷餐） · [E] 放入微波炉加热 · [G] 递交队友 · [Q] 放下`
           : isWrench
             ? maintenancePresentation(snapshot,selfId)?.handHint || heldObj.name
-            : `${heldObj.name} · [Q] 放下 · [G] 递交`;
+            : `${heldObj.name} · [Q] 放下 · [G] 递交`);
       } else {
         this.el.heldItem.textContent = "空手 · 对准目标按 [E]";
       }
@@ -554,6 +562,8 @@ export class HudController {
         r?.grade ?? "",
         r?.outcome ?? "",
         r?.servedCount ?? "",
+        r?.missionState ?? "",
+        r?.hazardsFixed ?? "",
       ].join("|");
       if (debriefKey !== this.lastDebriefKey) {
         this.lastDebriefKey = debriefKey;
@@ -590,7 +600,7 @@ export class HudController {
       f.gearDown ? "1" : "0",
       pilotPlayer ? String(pilotPlayer.id) : "none",
       `${served}/${targetServe}`,
-      snapshot.protocol === 4 ? `${snapshot.maintenance?.state}:${snapshot.maintenance?.spawned}:${snapshot.maintenance?.repaired}:${Math.ceil(snapshot.maintenance?.cruiseSec || 0)}` : "",
+      [4,5].includes(snapshot.protocol) ? `${snapshot.maintenance?.state}:${snapshot.maintenance?.spawned}:${snapshot.maintenance?.repaired}:${Math.ceil(snapshot.maintenance?.cruiseSec || 0)}` : "",
       maintenance?.toolKey || '',
       `${mw.state}:${Math.ceil(mw.remainingSec || 0)}`,
       snapshot.service?.window || '',
@@ -616,10 +626,15 @@ export class HudController {
     // Free-role shared cockpit status (visible to every crew member)
     const cockpit=cockpitStatus(snapshot);
     addRow(cockpit.left,cockpit.right,cockpit.urgent);
+    if(snapshot.protocol===5&&snapshot.mission){
+      const m=snapshot.mission;
+      const status={complete:'全部目标完成',incomplete:'安全落地 · 仍有缺项',failed:'航班失败',preflight:'落地 + 修1次 + 餐2份'};
+      addRow('🧩 本趟合作',status[m.state]||`修 ${m.repaired}/1 · 餐 ${m.served}/2`,m.state==='failed'||m.state==='incomplete');
+    }
 
     if (f.paused) {
       addRow("⏸ 航班暂停等待接管", f.pauseReason === "pilot_disconnected" ? "驾驶员断线" :
-        [3,4].includes(snapshot.protocol) && f.pauseReason === "pilot_unresponsive" ? "驾驶输入中断" : "驾驶席为空", true);
+        [3,4,5].includes(snapshot.protocol) && f.pauseReason === "pilot_unresponsive" ? "驾驶输入中断" : "驾驶席为空", true);
     }
 
     if(maintenance)for(const row of maintenance.rows)addRow(row.left,row.right,row.urgent);
@@ -684,7 +699,7 @@ export class HudController {
       pendingRow.appendChild(s);
       box.appendChild(pendingRow);
     } else {
-      h2.textContent = `短途航班结算 · 评级 ${r.grade || "--"}`;
+      h2.textContent = r.missionEnabled===true ? `合作短航班 · ${r.missionState==='complete'?'任务全部完成':r.missionState==='incomplete'?'安全落地，任务有缺项':'航班失败'} · 驾驶 ${r.grade||'--'}` : `短途航班结算 · 评级 ${r.grade || "--"}`;
       box.appendChild(h2);
 
       const row = (label, val, cls = "") => {
@@ -724,6 +739,7 @@ export class HudController {
 
       const hullVal = Number.isFinite(r.hull) ? Math.round(r.hull) : (Number.isFinite(f?.hull) ? Math.round(f.hull) : null);
 
+      if(r.missionEnabled===true)row('整趟合作目标',r.missionComplete?'全部完成':'未全部完成',r.missionComplete?'pos':'neg');
       row("着陆结果", outcomeMap[r.outcome] || String(r.outcome), okLanding ? "pos" : "neg");
       row("起落架状态", gearLabel, gearCls);
       if (r.serviceEnabled === true && f?.serviceEnabled === true) row("热餐协作完成", mealStr, servedVal >= targetVal ? "pos" : "");

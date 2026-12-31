@@ -2,6 +2,7 @@
 import { BaseTransport } from "./Transport.js";
 import { normalizeCoopState } from "./CoopState.js";
 import { normalizeFlightState, FLIGHT_ACTIONS } from "./FlightState.js";
+import { normalizeMaintenanceState, validateMaintenanceLayout, MAINTENANCE_ACTIONS } from "./MaintenanceState.js";
 
 const REASONS = { replaced: "账号已在其他窗口进入机舱，请每人使用独立账号", access_denied: "登录或房间权限已失效，请返回机组室", unavailable: "认证服务暂不可用，请稍后重试" };
 const STEP = 0.05;
@@ -15,8 +16,8 @@ export class SocketTransport extends BaseTransport {
     this.ticketTimeoutMs = options.ticketTimeoutMs ?? 20000;
     this.selfId = cabinConfig.self;
     this.protocol = cabinConfig.protocol ?? (cabinConfig.mode === "cloud-flight" ? 2 : 1);
-    if (this.protocol === 3 && cabinConfig.mode !== "cloud-flight") throw new Error("配餐实验房配置不兼容");
-    if (![1, 2, 3].includes(this.protocol) || (cabinConfig.mode && cabinConfig.mode !== (this.protocol !== 1 ? "cloud-flight" : "cloud-training"))) throw new Error("房间与客户端版本不兼容");
+    if ([3,4].includes(this.protocol) && cabinConfig.mode !== "cloud-flight") throw new Error("实验房配置不兼容");
+    if (![1, 2, 3, 4].includes(this.protocol) || (cabinConfig.mode && cabinConfig.mode !== (this.protocol !== 1 ? "cloud-flight" : "cloud-training"))) throw new Error("房间与客户端版本不兼容");
     this.nextActionId = 1;
     this.pendingActions = new Map();
     this.ws = null;
@@ -96,6 +97,10 @@ export class SocketTransport extends BaseTransport {
           if (msg.protocol !== this.protocol || msg.self !== this.selfId || !msg.layout || !Array.isArray(msg.state?.players) || !Array.isArray(msg.state?.items)) {
             fail("机舱数据或版本不兼容，请刷新重试"); return;
           }
+          if (this.protocol === 4) {
+            try { validateMaintenanceLayout(msg.layout); }
+            catch (error) { fail(error.message); return; }
+          }
           this.layout = msg.layout;
           try { this._acceptState(msg.state); }
           catch (error) { fail(error.message); return; }
@@ -137,7 +142,7 @@ export class SocketTransport extends BaseTransport {
   }
 
   _clearTimers() { clearTimeout(this.connectTimer); clearInterval(this.pingTimer); }
-  _roomLabel() { return `${this.protocol === 3 ? "配餐实验" : this.protocol === 2 ? "短途航班" : "云端训练"} · 房间 ${this.cabinConfig.code}`; }
+  _roomLabel() { return `${this.protocol === 4 ? "维修实验" : this.protocol === 3 ? "配餐实验" : this.protocol === 2 ? "短途航班" : "云端训练"} · 房间 ${this.cabinConfig.code}`; }
 
   _startPing() {
     const ping = () => {
@@ -179,12 +184,13 @@ export class SocketTransport extends BaseTransport {
   sendAction(packet) {
     if (!this.canSendInput()) return false;
     if (this.protocol !== 1) {
-      if (!FLIGHT_ACTIONS.has(packet.type) || !this.lastSnapshot.capabilities.actions.includes(packet.type)
+      if (!(this.protocol === 4 ? MAINTENANCE_ACTIONS : FLIGHT_ACTIONS).has(packet.type) || !this.lastSnapshot.capabilities.actions.includes(packet.type)
           || this.pendingActions.size >= 64 || this.nextActionId >= 2**31) return false;
       const command = { type: packet.type, actionId: this.nextActionId, runId: this.lastSnapshot.runId };
       if (packet.type === "grab") { if (typeof packet.item !== "string") return false; command.item = packet.item; }
       if (packet.type === "give") { if (!Number.isInteger(packet.target)) return false; command.target = packet.target; }
       if (packet.type === "serve_passenger") { if (typeof packet.targetId !== "string") return false; command.targetId = packet.targetId; }
+      if (packet.type === "repair_hazard") { if (typeof packet.hazardId !== "string" || packet.hazardId.length < 1 || packet.hazardId.length > 64) return false; command.hazardId = packet.hazardId; }
       if (!this._send(command)) return false;
       this.pendingActions.set(command.actionId, command); this.nextActionId++; return true;
     }
@@ -265,6 +271,7 @@ export class SocketTransport extends BaseTransport {
   }
 
   _normalizeState(raw) {
+    if (this.protocol === 4) return normalizeMaintenanceState(raw);
     if (this.protocol === 3) return normalizeCoopState(raw);
     if (this.protocol === 2) return normalizeFlightState(raw);
     if (!raw || raw.flight) return raw;

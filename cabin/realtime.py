@@ -16,6 +16,8 @@ from .layout import public_layout
 from .flight_layout import public_flight_layout
 from .flight_world import FlightWorld
 from .coop_world import CoopWorld
+from .maintenance_world import MaintenanceWorld
+from .maintenance_layout import public_maintenance_layout
 from .protocol import game_spec, ACTION_FIELDS
 
 PROTOCOL = 1
@@ -26,8 +28,8 @@ class RoomRuntime:
     def __init__(self, room_id, game="flight", host_id=None):
         self.room_id, self.game, self.peers = room_id, game, {}
         self.protocol = game_spec(game)["protocol"]
-        self.world = CoopWorld(host_id) if self.protocol == 3 else FlightWorld(host_id) if self.protocol == 2 else World()
-        self.layout = public_flight_layout() if self.protocol in {2, 3} else public_layout()
+        self.world = MaintenanceWorld(host_id) if self.protocol == 4 else CoopWorld(host_id) if self.protocol == 3 else FlightWorld(host_id) if self.protocol == 2 else World()
+        self.layout = public_maintenance_layout() if self.protocol == 4 else public_flight_layout() if self.protocol in {2, 3} else public_layout()
         self.loop = asyncio.get_running_loop()
         self.invalidated = False
         self.last_used = time.monotonic()
@@ -214,7 +216,7 @@ class CabinConsumer(AsyncWebsocketConsumer):
             return
         if packet.get("type") == "input":
             if not self.runtime.world.input(self.user.pk, packet, now):
-                if self.runtime.protocol in {2, 3}:
+                if self.runtime.protocol in {2, 3, 4}:
                     code = "STALE_RUN" if packet.get("runId") != self.runtime.world.run_id else "INPUT_INVALID"
                     self.queue_event(self.runtime.world.result(packet, False, code, "输入无效，请等待同步或重新连接。"))
                 else:
@@ -225,7 +227,7 @@ class CabinConsumer(AsyncWebsocketConsumer):
             if type(timestamp) in (int, float) and 0 <= timestamp < 10**16:
                 self.queue_event({"type": "pong", "time": timestamp})
             return
-        if self.runtime.protocol in {2, 3}:
+        if self.runtime.protocol in {2, 3, 4}:
             self.flight_action(packet, now)
             return
         while self.actions and now - self.actions[0] > 1:
@@ -243,8 +245,9 @@ class CabinConsumer(AsyncWebsocketConsumer):
     def flight_action(self, packet, now):
         world = self.runtime.world
         kind, action_id = packet.get("type"), packet.get("actionId")
-        shape_ok = (isinstance(kind, str) and kind in ACTION_FIELDS
-                    and set(packet) == {"type", "runId", "actionId"} | ACTION_FIELDS[kind]
+        action_fields = getattr(world, "action_fields", ACTION_FIELDS)
+        shape_ok = (isinstance(kind, str) and kind in action_fields
+                    and set(packet) == {"type", "runId", "actionId"} | action_fields[kind]
                     and type(action_id) is int and 1 <= action_id < 2**31)
         if kind == "grab":
             shape_ok = shape_ok and isinstance(packet.get("item"), str) and 1 <= len(packet["item"]) <= 64
@@ -252,6 +255,8 @@ class CabinConsumer(AsyncWebsocketConsumer):
             shape_ok = shape_ok and type(packet.get("target")) is int and packet["target"] > 0
         if kind == "serve_passenger":
             shape_ok = shape_ok and isinstance(packet.get("targetId"), str) and 1 <= len(packet["targetId"]) <= 64
+        if kind == "repair_hazard":
+            shape_ok = shape_ok and isinstance(packet.get("hazardId"), str) and 1 <= len(packet["hazardId"]) <= 64
         if not shape_ok:
             self.queue_event(world.result(packet, False, "BAD_PACKET", "动作格式或字段无效。"))
             return

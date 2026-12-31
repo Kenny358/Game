@@ -193,9 +193,11 @@ export class HudController {
     if (document.body) {
       document.body.dataset.hudMode = this.mode;
       document.body.dataset.coopMeals = 'false';
+      document.body.dataset.maintenance = 'false';
     }
 
     const isTraining = this.mode === "cloud-training";
+    document.getElementById('maintenance-controls')?.classList.add('hidden');
     const isCloudFlight = this.mode === "cloud-flight";
     const isCloud = isTraining || isCloudFlight;
     if (meta.layout) this.minimap.setLayout(meta.layout);
@@ -330,6 +332,11 @@ export class HudController {
       WRONG_ITEM: "请确认手持物品与目标匹配",
       NOT_HOT: "餐盒尚未加热，请先放入微波炉",
       ALREADY_SERVED: "该乘客已收到热餐",
+      MAINTENANCE_NOT_OPEN: "巡航或进近阶段才可维修",
+      MAINTENANCE_PAUSED: "航班暂停，恢复后再维修",
+      HAZARD_NOT_FOUND: "故障尚未出现或不存在",
+      WRONG_TOOL: "请先拿维修扳手，或请队友递交",
+      ALREADY_REPAIRED: "漏水已修复，不会重复计数",
     };
     const text = result.message || fallbackByCode[code];
     if (!text) return;
@@ -383,6 +390,10 @@ export class HudController {
 
   _updateCloudFlight(snapshot, selfId, hint) {
     const f = snapshot.flight || {};
+    const maintenance = snapshot.protocol === 4 && snapshot.capabilities?.maintenance === true && f.maintenanceEnabled === true;
+    if (document.body?.dataset) document.body.dataset.maintenance = String(maintenance);
+    document.getElementById('maintenance-controls')?.classList.toggle('hidden', !maintenance);
+    if (maintenance && this.el.sidePanelTitle) this.el.sidePanelTitle.textContent = '🔧 维修任务与机组（可滚动）';
     const coopMeals = snapshot.protocol === 3 && snapshot.capabilities?.meals === true && f.serviceEnabled === true;
     if (document.body?.dataset && document.body.dataset.coopMeals !== String(coopMeals)) document.body.dataset.coopMeals = String(coopMeals);
     if (coopMeals && this.el.sidePanelTitle) this.el.sidePanelTitle.textContent = '🍱 配餐任务与机组（可滚动）';
@@ -532,6 +543,7 @@ export class HudController {
       f.paused ? `P:${f.pauseReason || ""}` : "R",
       f.gearDown ? "1" : "0",
       `${served}/${targetServe}`,
+      snapshot.protocol === 4 ? `${snapshot.maintenance?.state}:${snapshot.maintenance?.spawned}:${snapshot.maintenance?.repaired}:${Math.ceil(snapshot.maintenance?.cruiseSec || 0)}` : "",
       `${mw.state}:${Math.ceil(mw.remainingSec || 0)}`,
       snapshot.service?.window || '',
       ...passengers.map((px) => `${px.id}:${px.served ? 1 : 0}:${px.need ? px.need.kind : ""}`),
@@ -555,7 +567,18 @@ export class HudController {
 
     if (f.paused) {
       addRow("⏸ 航班暂停等待接管", f.pauseReason === "pilot_disconnected" ? "驾驶员断线" :
-        snapshot.protocol === 3 && f.pauseReason === "pilot_unresponsive" ? "驾驶输入中断" : "驾驶席为空", true);
+        [3,4].includes(snapshot.protocol) && f.pauseReason === "pilot_unresponsive" ? "驾驶输入中断" : "驾驶席为空", true);
+    }
+
+    if (snapshot.protocol === 4 && f.maintenanceEnabled === true) {
+      const m = snapshot.maintenance;
+      addRow("🔧 本趟维修", `${m.repaired} / ${m.planned}`, m.state === "active");
+      if (m.state === "waiting") addRow("巡航后一次漏水", "先准备扳手");
+      else if (m.state === "active") {
+        addRow(f.paused ? "⏸ 维修暂停" : "💧 客舱管路漏水", f.paused ? "恢复后维修" : "需扳手 [E]", true);
+        addRow("故障在后部过道", "[G] 可递工具");
+      } else if (m.state === "repaired") addRow("✅ 漏水已修复", "准备安全落地");
+      else addRow("本轮检修结束", m.spawned ? "漏水未修复" : "未触发故障");
     }
 
     if (snapshot.phase === "boarding") {
@@ -661,6 +684,7 @@ export class HudController {
       row("着陆结果", outcomeMap[r.outcome] || String(r.outcome), okLanding ? "pos" : "neg");
       row("起落架状态", gearLabel, gearCls);
       if (r.serviceEnabled === true && f?.serviceEnabled === true) row("热餐协作完成", mealStr, servedVal >= targetVal ? "pos" : "");
+      if (r.maintenanceEnabled === true && f?.maintenanceEnabled === true) row("工具维修完成", `${r.hazardsFixed} / ${r.plannedHazards}`, r.hazardsFixed === r.plannedHazards ? "pos" : "");
       if (Number.isFinite(r.runwayPosM)) row("停稳位置", `${Math.round(r.runwayPosM)} m`);
       row("剩余船体耐久", hullVal !== null ? `${hullVal}%` : "--");
       row("本趟有效用时", timeStr, "total");

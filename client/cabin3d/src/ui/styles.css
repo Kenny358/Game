@@ -648,8 +648,8 @@ body[data-hud-mode="cloud-flight"] .side-panel{display:flex;flex-direction:colum
 body[data-hud-mode="cloud-flight"] .task-list{min-height:0;flex:1 1 auto;overflow-y:auto}
 @media(max-width:640px){
  body[data-hud-mode="cloud-flight"] .side-panel{max-height:max(135px,calc(50vh + 24px - var(--hud-top-offset)))}
- body[data-coop-meals="true"] .side-panel{display:block;overflow-y:auto}
- body[data-coop-meals="true"] .task-list{max-height:none;overflow:visible}
+ body[data-coop-meals="true"] .side-panel,body[data-maintenance="true"] .side-panel{display:block;overflow-y:auto}
+ body[data-coop-meals="true"] .task-list,body[data-maintenance="true"] .task-list{max-height:none;overflow:visible}
  .minimap-content{grid-template-columns:104px minmax(0,1fr);gap:5px}.minimap-svg{width:104px;height:78px}
  .minimap-hull{font-size:13px}.minimap-info{gap:2px}.aircraft-minimap{padding-bottom:5px;margin-bottom:5px}
 }

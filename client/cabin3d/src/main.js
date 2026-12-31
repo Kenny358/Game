@@ -15,7 +15,7 @@ async function bootstrap() {
   // Invalid embedded configuration must fail visibly, never fall back to a local game.
   const cabinCfg = cloud ? JSON.parse(embedded.textContent) : null;
   if (cloud) startupStage("config");
-  const cloudFlight = cloud && [2, 3].includes(cabinCfg.protocol);
+  const cloudFlight = cloud && [2, 3, 4].includes(cabinCfg.protocol);
   const mode = cloud ? (cloudFlight ? "cloud-flight" : "cloud-training") : "local";
   const config = await loadGameConfig();
   if (cloud) applyServerLayout(config, cabinCfg.layout);
@@ -121,6 +121,7 @@ async function bootstrap() {
     }
   });
   transport.onState((snapshot) => {
+    if (cloud) input.setActionPermissions(snapshot.capabilities?.actions || ["grab", "drop", "give"]);
     const previous = latestSnapshot;
     if (cloudFlight && previous && (snapshot.runId !== previous.runId || snapshot.players.find((p) => p.id === selfId)?.piloting !== previous.players.find((p) => p.id === selfId)?.piloting)) {
       input.resetAxes();

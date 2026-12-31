@@ -34,7 +34,7 @@ export class AircraftMinimap{
   setText(this.connectionEl,this.connected?'机头 ↑':'最后位置');
  }
  update(snapshot,selfId){
-  if(!this.container||![2,3].includes(snapshot?.protocol))return;
+  if(!this.container||![2,3,4].includes(snapshot?.protocol))return;
   if(this.runId!==snapshot.runId){this.clearMarkers();this.runId=snapshot.runId}
   const f=snapshot.flight||{},hull=Number.isFinite(f.hull)&&f.hull>=0&&f.hull<=100?f.hull:null;
   setText(this.hullEl,hull===null?'—':`${Math.round(hull)}%`);

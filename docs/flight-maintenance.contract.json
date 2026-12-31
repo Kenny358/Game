@@ -1,0 +1,176 @@
+{
+  "revision": "flight-maintenance-v1.0",
+  "protocol": 4,
+  "roomGame": "flight_maintenance",
+  "mode": "cloud-flight",
+  "releaseFlag": "HUB_FLIGHT_V4_ENABLED",
+  "defaultEnabled": false,
+  "drivingBase": "flight-v2.0",
+  "layout": {
+    "width": 5.0,
+    "length": 15.0,
+    "radius": 0.23,
+    "speed": 2.25
+  },
+  "routeId": "flatville",
+  "routeDistanceKm": 12,
+  "inputFields": [
+    "forward",
+    "pilotBrake",
+    "pilotPitch",
+    "pilotRoll",
+    "pilotThrottle",
+    "pitch",
+    "runId",
+    "seq",
+    "strafe",
+    "type",
+    "yaw"
+  ],
+  "actions": {
+    "grab": {
+      "fields": [
+        "actionId",
+        "item",
+        "runId",
+        "type"
+      ]
+    },
+    "drop": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "give": {
+      "fields": [
+        "actionId",
+        "runId",
+        "target",
+        "type"
+      ]
+    },
+    "enter_cockpit": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "leave_cockpit": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "toggle_door": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "toggle_autopilot": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "toggle_gear": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "restart_flight": {
+      "fields": [
+        "actionId",
+        "runId",
+        "type"
+      ]
+    },
+    "repair_hazard": {
+      "fields": [
+        "actionId",
+        "hazardId",
+        "runId",
+        "type"
+      ]
+    }
+  },
+  "capabilities": {
+    "driving": true,
+    "maintenance": true,
+    "meals": false,
+    "crewModels": false,
+    "revision": "flight-maintenance-v1.0"
+  },
+  "inventory": {
+    "coffee": "coffee",
+    "water": "bottle",
+    "meal": "meal",
+    "parcel": "parcel",
+    "pillow": "pillow",
+    "wrench": "wrench"
+  },
+  "itemLocations": [
+    "world",
+    "held"
+  ],
+  "hazard": {
+    "id": "leak_1",
+    "kind": "cabin_leak",
+    "label": "客舱管路漏水",
+    "tool": "wrench",
+    "toolLabel": "扳手",
+    "x": 0.55,
+    "y": 0.6,
+    "z": 2.75,
+    "reach": 2.0,
+    "hullDps": 0.2
+  },
+  "triggerCruiseSec": 10.0,
+  "hazardLimit": 1,
+  "maintenanceFields": {
+    "state": "waiting|active|repaired|ended",
+    "planned": "1",
+    "spawned": "0|1",
+    "repaired": "0|1",
+    "cruiseSec": "effective unpaused cruise seconds [0,10]",
+    "triggerSec": "10"
+  },
+  "repairPolicy": "Only connected non-pilot, in cruise or approach, unpaused, active leak_1, holding owned wrench, horizontal range <=2m, facing dot >=.25 and clear line of sight. Instant server transaction; tool retained; duplicate is ALREADY_REPAIRED.",
+  "newErrors": [
+    "MAINTENANCE_NOT_OPEN",
+    "MAINTENANCE_PAUSED",
+    "HAZARD_NOT_FOUND",
+    "WRONG_TOOL",
+    "ALREADY_REPAIRED"
+  ],
+  "lifecycle": "One fault per run. Timer and damage stop when paused or debrief. Reconnect grace 10s preserves item; expiry drops to safe recoverable world point. Restart host-only in debrief resets tool, hazard, timers, ownership and runId.",
+  "reportFields": [
+    "maintenanceEnabled",
+    "hazardsFixed",
+    "hazardsTotal",
+    "plannedHazards"
+  ],
+  "grading": "Original driving grade/outcome retained; maintenance counts reported independently; no money or meal service in this experiment.",
+  "disabled": [
+    "slap",
+    "throw",
+    "use_tool",
+    "jump",
+    "toggle_seatbelt",
+    "select_route",
+    "buy_auto_mop",
+    "microwave",
+    "serve_passenger",
+    "overboard",
+    "weather",
+    "economy"
+  ]
+}

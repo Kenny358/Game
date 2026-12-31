@@ -49,6 +49,13 @@ export function flightInteraction(snapshot, selfId, layout, scene) {
   const meals = snapshot.protocol === 3 && snapshot.capabilities.meals === true && f.serviceEnabled === true;
   const isMealId = id => /^meal_[12]$/.test(id || "");
   const heldItem = self.held ? snapshot.items.find(it => it.id === self.held) || null : null;
+  if (snapshot.protocol === 4 && snapshot.capabilities.maintenance === true && !f.paused
+      && ['cruise','approach'].includes(snapshot.phase) && enabled('repair_hazard')) {
+    for (const h of snapshot.hazards || []) {
+      if (facing(self,h,h.reach) && visibleStation(self,h,layout.colliders))
+        candidates.push({...h,type:'repair_hazard',hazardId:h.id,radius:.35});
+    }
+  }
   if (meals && !f.paused) {
     const station=layout.stations.microwave;
     if(station&&enabled('microwave')&&facing(self,station,station.reach)&&visibleStation(self,station,layout.colliders))
@@ -68,6 +75,7 @@ export function flightInteraction(snapshot, selfId, layout, scene) {
   }
   const hit = pickCenterRayTarget({x:self.x,y:1.56,z:self.z},getCameraForward(self.yaw,self.pitch),candidates,{maxReach:2.65,maxAngleRad:0.24});
   if (!hit) return flightGiveHint(snapshot,selfId);
+  if (hit.type === "repair_hazard") return {type:"repair_hazard",hazardId:hit.hazardId,label:heldItem?.id === "wrench" ? "按 [E] 用扳手修复客舱漏水" : "客舱漏水 · 先拿维修扳手，再按 [E]"};
   if (hit.type === "microwave") {
     const mw = snapshot.microwave || { state: "idle", remainingSec: 0 };
     const win = snapshot.service?.window || "preflight";

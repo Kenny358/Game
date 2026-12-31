@@ -26,6 +26,7 @@ export class InputController {
     this.throwStartMs = 0;
     this.enabled = false;
     this.mode = "local"; // "local" | "cloud-training" | "cloud-flight"
+    this.actionPermissions = new Set(["grab", "drop", "give", "toggle_autopilot", "toggle_gear"]);
     this._listeners = [];
     this._bind();
   }
@@ -37,9 +38,17 @@ export class InputController {
       this.mode = "local";
     }
     if (this.mode !== "local") {
+      this.actionPermissions = new Set(["grab", "drop", "give", ...(this.mode === "cloud-flight" ? ["toggle_autopilot", "toggle_gear"] : [])]);
       this.throwCharging = false;
     }
   }
+
+  setActionPermissions(actions = []) {
+    this.actionPermissions = new Set(Array.isArray(actions) ? actions : []);
+    if (!this.allows("throw")) this.throwCharging = false;
+  }
+
+  allows(action) { return this.mode === "local" || this.actionPermissions.has(action); }
 
   setEnabled(flag) {
     this.enabled = Boolean(flag);
@@ -62,7 +71,7 @@ export class InputController {
   }
 
   getThrowCharge() {
-    if (this.mode !== "local" || !this.throwCharging) return 0;
+    if (!this.allows("throw") || !this.throwCharging) return 0;
     const heldMs = performance.now() - this.throwStartMs;
     if (heldMs < 180) return 0;
     return Math.min(1, (heldMs - 180) / 820);
@@ -99,8 +108,10 @@ export class InputController {
         this.cb.onToggleHelp?.();
       } else if (this.mode === "cloud-flight") {
         // V2 whitelist: only AP (P) and Gear (L); Slap (R), Flaps (F), PA (B) disabled
-        if (e.code === "KeyP") this.cb.onAutopilot?.();
-        else if (e.code === "KeyL") this.cb.onGear?.();
+        if (e.code === "KeyP" && this.allows("toggle_autopilot")) this.cb.onAutopilot?.();
+        else if (e.code === "KeyL" && this.allows("toggle_gear")) this.cb.onGear?.();
+        else if (e.code === "KeyR" && this.allows("slap")) this.cb.onSlap?.();
+        else if (e.code === "KeyB" && this.allows("toggle_seatbelt")) this.cb.onSeatbelt?.();
       } else if (this.mode === "local") {
         if (e.code === "KeyR") this.cb.onSlap?.();
         else if (e.code === "KeyP") this.cb.onAutopilot?.();
@@ -167,7 +178,7 @@ export class InputController {
         const heldMs = performance.now() - this.throwStartMs;
         const charge = this.getThrowCharge();
         this.throwCharging = false;
-        if (this.mode !== "local") return;
+        if (!this.allows("throw")) return;
         if (heldMs < 180) {
           this.cb.onDrop?.();
         } else {

@@ -955,6 +955,18 @@ export class CabinScene {
       );
       inner.position.y = 0.3;
       g.add(outer, inner);
+    } else if (kind === "cabin_leak") {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.55,10),
+        new THREE.MeshStandardMaterial({color:0x94a3b8,metalness:.4,roughness:.35}));
+      pipe.rotation.z = Math.PI/2;
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(.35,.4,.035,16),
+        new THREE.MeshStandardMaterial({color:0x38bdf8,transparent:true,opacity:.75}));
+      water.position.y = -.55;
+      const label = createItemLabelSprite("漏水 · 扳手 [E]", "rgba(15,23,42,.92)", "#7dd3fc");
+      label.scale.set(.5,.14,1); label.position.y = .36;
+      const drop = new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),new THREE.MeshBasicMaterial({color:0x38bdf8}));
+      drop.position.y=-.23;
+      g.add(pipe,water,label,drop);
     } else if (kind === "vomit") {
       const puddle = new THREE.Mesh(
         new THREE.CylinderGeometry(0.45, 0.52, 0.04, 16),

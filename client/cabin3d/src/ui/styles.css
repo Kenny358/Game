@@ -635,21 +635,43 @@ body[data-hud-mode="cloud-flight"] .side-panel {
   body[data-hud-mode="cloud-flight"] .warning-banner { right:10px; max-width:calc(100vw - 250px); padding:8px 10px; }
 }
 
-.aircraft-minimap{flex:0 0 auto;border-bottom:1px solid var(--border);padding:0 0 7px;margin-bottom:7px}
-.minimap-heading{display:flex;justify-content:space-between;gap:6px;font-size:10px;color:#e2e8f0}
+.aircraft-minimap{flex:0 0 auto;border-bottom:1px solid var(--border);padding:0 0 6px;margin-bottom:6px}
+.minimap-heading{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;color:#e2e8f0}
+.minimap-heading-right{display:flex;align-items:center;gap:5px}
 .minimap-connection{color:var(--muted);font-size:9px}
-.minimap-content{display:grid;grid-template-columns:112px minmax(0,1fr);gap:7px;align-items:center}
-.minimap-svg{display:block;width:112px;height:84px;overflow:visible}
-.minimap-info{display:flex;flex-direction:column;gap:3px;min-width:0}
-.minimap-info small{font-size:9px;color:#cbd5e1}.minimap-hull{font-size:15px;font-variant-numeric:tabular-nums}.minimap-hull.ok{color:var(--ok)}.minimap-hull.warn{color:var(--gold)}.minimap-hull.danger{color:var(--danger)}
-.minimap-ap{font-size:10px;color:#cbd5e1}.minimap-ap.active{color:#4ade80}.minimap-legend{white-space:pre-line;line-height:1.4}
+.minimap-toggle-btn{background:rgba(255,255,255,0.08);color:#cbd5e1;border:1px solid rgba(148,163,184,0.28);border-radius:6px;padding:1px 5px;font-size:9px;cursor:pointer;line-height:1.3}
+.minimap-toggle-btn:hover{background:rgba(255,255,255,0.18);color:#fff}
+.aircraft-minimap.is-collapsed{padding-bottom:4px;margin-bottom:5px}
+.aircraft-minimap.is-collapsed .minimap-content{display:none}
+.minimap-content{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px;align-items:center;margin-top:4px}
+.minimap-svg{display:block;width:76px;height:58px;overflow:visible}
+.minimap-info{display:flex;flex-direction:column;gap:2px;min-width:0}
+.minimap-info small{font-size:9px;color:#94a3b8}.minimap-hull{font-size:14px;font-variant-numeric:tabular-nums}.minimap-hull.ok{color:var(--ok)}.minimap-hull.warn{color:var(--gold)}.minimap-hull.danger{color:var(--danger)}
+.minimap-ap{font-size:10px;color:#cbd5e1}.minimap-ap.active{color:#4ade80}
 .minimap-player{outline:none}.minimap-player:focus{stroke:#f8fafc;stroke-width:2}.minimap-player.is-offline{stroke-dasharray:2 1}.aircraft-minimap.is-stale .minimap-svg{opacity:.45}
-body[data-hud-mode="cloud-flight"] .side-panel{display:flex;flex-direction:column;overflow:hidden;pointer-events:auto}
+
+/* Clean minimalist cloud-flight HUD: uncluttered cabin view, compact shared task board, centered muted bottom keybinds */
+body[data-hud-mode="cloud-flight"][data-piloting="false"] #telemetry-pill{display:none !important}
+body[data-hud-mode="cloud-flight"][data-piloting="false"] .pilot-control{display:none}
+body[data-hud-mode="cloud-flight"] .top-bar{padding:8px 14px;gap:8px}
+body[data-hud-mode="cloud-flight"] .brand-pill,body[data-hud-mode="cloud-flight"] .status-pill{padding:6px 10px;gap:8px;background:rgba(10,18,34,0.62)}
+body[data-hud-mode="cloud-flight"] .side-panel{display:flex;flex-direction:column;overflow:hidden;pointer-events:auto;width:208px;padding:8px 10px;background:rgba(10,18,34,0.64);font-size:11px}
+body[data-hud-mode="cloud-flight"] .side-panel h4{font-size:10px;margin-bottom:6px}
+body[data-hud-mode="cloud-flight"] .task-item{padding:4px 7px;gap:4px}
+body[data-hud-mode="cloud-flight"] .task-item>span,body[data-hud-mode="cloud-flight"] .task-item>strong{min-width:0;overflow-wrap:anywhere}
 body[data-hud-mode="cloud-flight"] .task-list{min-height:0;flex:1 1 auto;overflow-y:auto}
+body[data-hud-mode="cloud-flight"] .bottom-dock{left:50%;right:auto;transform:translateX(-50%);bottom:10px;flex-direction:column;align-items:center;gap:5px;width:max-content;max-width:calc(100vw - 24px)}
+body[data-hud-mode="cloud-flight"] .held-box{padding:5px 12px;border-radius:999px;background:rgba(10,18,34,0.62);display:flex;align-items:center;gap:8px}
+body[data-hud-mode="cloud-flight"] .held-box small{display:none}
+body[data-hud-mode="cloud-flight"] .held-box strong{font-size:12px;font-weight:700}
+body[data-hud-mode="cloud-flight"] .controls-bar{justify-content:center;padding:4px 12px;gap:8px;border-radius:999px;background:rgba(15,23,42,0.46);border-color:rgba(148,163,184,0.16);color:rgba(203,213,225,0.72);font-size:11px}
+body[data-hud-mode="cloud-flight"] .controls-bar kbd{background:rgba(255,255,255,0.10);color:rgba(226,232,240,0.85);padding:1px 5px;font-size:10px;font-weight:600}
+
 @media(max-width:640px){
- body[data-hud-mode="cloud-flight"] .side-panel{max-height:max(135px,calc(50vh + 24px - var(--hud-top-offset)))}
+ body[data-hud-mode="cloud-flight"] .side-panel{max-height:max(135px,calc(50vh + 24px - var(--hud-top-offset)));width:min(198px,calc(100vw - 20px))}
  body[data-coop-meals="true"] .side-panel,body[data-maintenance="true"] .side-panel{display:block;overflow-y:auto}
  body[data-coop-meals="true"] .task-list,body[data-maintenance="true"] .task-list{max-height:none;overflow:visible}
- .minimap-content{grid-template-columns:104px minmax(0,1fr);gap:5px}.minimap-svg{width:104px;height:78px}
- .minimap-hull{font-size:13px}.minimap-info{gap:2px}.aircraft-minimap{padding-bottom:5px;margin-bottom:5px}
+ .minimap-content{grid-template-columns:68px minmax(0,1fr);gap:5px}.minimap-svg{width:68px;height:52px}
+ .minimap-hull{font-size:12px}.minimap-info{gap:2px}.aircraft-minimap{padding-bottom:4px;margin-bottom:4px}
+ body[data-hud-mode="cloud-flight"] .controls-bar{border-radius:12px;font-size:10px;gap:5px}
 }

@@ -16,12 +16,15 @@ import {
   createDialGaugeTexture,
   createDiamondPlateTexture,
   createItemLabelSprite,
+  createBubbleSprite,
+  updateBubbleSprite,
   drawAnnunciatorBar,
   drawCockpitScreen,
   drawDialGauge,
 } from "./TextureFactory.js";
 import { buildCharacterRig, updateCrewRig, updatePassengerRig } from "./CharacterRig.js";
 import { createItemMesh } from "./ItemFactory.js";
+import {maintenancePresentation} from '../ui/MaintenancePresentation.js';
 import { updateCoopCabin } from "./CoopCabin.js";
 import { buildMetallicPortholeWall, getCockpitViewPose } from "./CabinInterior.js";
 import { ViewModel } from "./ViewModel.js";
@@ -465,6 +468,13 @@ export class CabinScene {
       this.scene.add(counter, top);
     }
 
+    // P4 Tool Counter Wall Placard (mounted flush on right wall above counter, zero aisle clipping)
+    this.toolStationSign = createItemLabelSprite("🔧 维修工具台", "rgba(15,23,42,0.92)", "#facc15");
+    this.toolStationSign.scale.set(0.68, 0.17, 1);
+    this.toolStationSign.position.set(halfVisualW - 0.16, 1.72, 3.92);
+    this.toolStationSign.visible = false;
+    this.scene.add(this.toolStationSign);
+
     const mwPos = L.stations.microwave;
     const mwBody = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.36, 0.42), darkMat);
     mwBody.position.set(mwPos.x, mwPos.y, mwPos.z);
@@ -635,6 +645,7 @@ export class CabinScene {
   render(snapshot, selfId, throwCharge, dt, focusedItemId = null) {
     this.timeSec += dt;
     const f = snapshot.flight;
+    const maintenance=maintenancePresentation(snapshot,selfId);
 
     this.sky.applyTheme(snapshot.route?.skyTheme || "sunny", this.hemiLight, this.sunLight);
     this.sky.update(snapshot, dt);
@@ -680,6 +691,9 @@ export class CabinScene {
     else this.mwDoorMat.emissive.setHex(0x000000);
 
     updateCoopCabin(this, snapshot, dt);
+    if (this.toolStationSign) {
+      this.toolStationSign.visible = snapshot.protocol === 4 && f.maintenanceEnabled === true;
+    }
 
     // Live cockpit instruments!
     drawCockpitScreen(this.cockpitScreen, f);
@@ -784,7 +798,7 @@ export class CabinScene {
     const seenItems = new Set();
     let focusedItem = null;
     for (const it of snapshot.items) {
-      if (it.owner !== null || (snapshot.protocol === 3 && it.location !== 'world')) continue;
+      if (it.owner !== null || ((snapshot.protocol === 3 || snapshot.protocol === 4) && it.location !== 'world')) continue;
       seenItems.add(it.id);
       let mesh = this.itemMeshes.get(it.id);
       const itemKey = snapshot.protocol === 3 ? `${it.kind}:${it.heated ? 1 : 0}:${it.name || ""}` : null;
@@ -796,11 +810,14 @@ export class CabinScene {
       if (!mesh) {
         mesh = createItemMesh(it.kind, it.color);
         if (itemKey !== null) mesh.userData.coopItemKey = itemKey;
-        if (it.category === "tool" || it.category === "gag" || it.category === "service") {
+        if (it.kind === "wrench" || it.category === "tool" || it.category === "gag" || it.category === "service") {
           const meal = snapshot.protocol === 3 && /^meal_[12]$/.test(it.id);
-          const accent = meal ? (it.heated ? "#fb923c" : "#93c5fd") : it.category === "tool" ? "#facc15" : it.category === "gag" ? "#f472b6" : "#38bdf8";
-          const label = createItemLabelSprite(meal ? `${it.heated ? "🔥" : "🧊"} ${it.name}` : it.name, "rgba(15,23,42,0.88)", accent);
-          label.position.set(0, 0.44, 0);
+          const isWrench = it.kind === "wrench";
+          const accent = meal ? (it.heated ? "#fb923c" : "#93c5fd") : (isWrench || it.category === "tool") ? "#facc15" : it.category === "gag" ? "#f472b6" : "#38bdf8";
+          const text = meal ? `${it.heated ? "🔥" : "🧊"} ${it.name}` : isWrench ? `🔧 ${it.name || "维修扳手"}` : it.name;
+          const label = createItemLabelSprite(text, isWrench ? "rgba(15,23,42,0.94)" : "rgba(15,23,42,0.88)", accent);
+          label.position.set(0, isWrench ? 0.20 : 0.44, 0);
+          if (isWrench) label.scale.set(0.44, 0.125, 1);
           mesh.add(label);
         }
         this.scene.add(mesh);
@@ -847,6 +864,34 @@ export class CabinScene {
         mesh.scale.set(s, s * 1.2, s);
         if (Math.random() < 0.35) {
           this.particles.spawnBurst(h.x, h.y + 0.35, h.z, 0xf97316, 1, 1.2, -1.8);
+        }
+      } else if (h.kind === "cabin_leak") {
+        const visual=maintenance?.leak;
+        const animate=visual ? visual.animate : !f.paused&&snapshot.phase!=='debrief';
+        if(animate)mesh.userData.leakTime=(mesh.userData.leakTime||0)+dt;
+        const leakTime=mesh.userData.leakTime||0;
+        const drops = mesh.userData.leakDrops;
+        if (drops) {
+          for (let i = 0; i < drops.length; i++) {
+            const phase = (leakTime * 2.1 + i * 0.33) % 1;
+            drops[i].position.y = -0.04 - phase * 0.50;
+            drops[i].scale.setScalar(0.85 + (1 - phase) * 0.35);
+          }
+        }
+        const ripple = mesh.userData.leakRipple;
+        if (ripple) {
+          const rScale = 0.82 + ((leakTime * 1.35) % 1) * 0.38;
+          ripple.scale.set(rScale, rScale, 1);
+        }
+        if (this.quality !== "low" && animate && Math.random() < 0.22) {
+          this.particles.spawnBurst(h.x, h.y - 0.06, h.z, 0x38bdf8, 1, 0.9, 3.2);
+        }
+        const label=mesh.userData.leakLabel;
+        if(label&&visual){
+          updateBubbleSprite(label,visual.title,visual.subtitle,visual.accent);
+          const distance=selfPlayer?Math.hypot(h.x-selfPlayer.x,h.z-selfPlayer.z):2;
+          const scale=Math.min(1,Math.max(.62,distance/1.8));
+          label.scale.set(.68*scale,.272*scale,1);
         }
       }
     }
@@ -956,17 +1001,46 @@ export class CabinScene {
       inner.position.y = 0.3;
       g.add(outer, inner);
     } else if (kind === "cabin_leak") {
-      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.55,10),
-        new THREE.MeshStandardMaterial({color:0x94a3b8,metalness:.4,roughness:.35}));
-      pipe.rotation.z = Math.PI/2;
-      const water = new THREE.Mesh(new THREE.CylinderGeometry(.35,.4,.035,16),
-        new THREE.MeshStandardMaterial({color:0x38bdf8,transparent:true,opacity:.75}));
-      water.position.y = -.55;
-      const label = createItemLabelSprite("漏水 · 扳手 [E]", "rgba(15,23,42,.92)", "#7dd3fc");
-      label.scale.set(.5,.14,1); label.position.y = .36;
-      const drop = new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),new THREE.MeshBasicMaterial({color:0x38bdf8}));
-      drop.position.y=-.23;
-      g.add(pipe,water,label,drop);
+      const pipeMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.68, roughness: 0.28 });
+      const flangeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.35, roughness: 0.42, emissive: 0x92400e, emissiveIntensity: 0.25 });
+      const waterMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.82, roughness: 0.14, metalness: 0.1, emissive: 0x0284c7, emissiveIntensity: 0.28 });
+      const jetMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.72 });
+
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.56, 12), pipeMat);
+      pipe.rotation.z = Math.PI / 2;
+      const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.09, 12), flangeMat);
+      flange.rotation.z = Math.PI / 2;
+
+      // Pressurized spray cone & 3 staggered falling droplets
+      const spray = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.38, 10, 1, true), jetMat);
+      spray.position.set(0, -0.22, 0);
+      const leakDrops = [];
+      for (let i = 0; i < 3; i++) {
+        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), jetMat);
+        drop.position.set((i - 1) * 0.045, -0.14 - i * 0.15, (i % 2 === 0 ? 1 : -1) * 0.03);
+        leakDrops.push(drop);
+        g.add(drop);
+      }
+
+      // Floor puddle + pulsing ripple ring (compact radius <= 0.44m for clean 5.0m aisle readability)
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.028, 18), waterMat);
+      water.position.y = -0.56;
+      const leakRipple = new THREE.Mesh(
+        new THREE.RingGeometry(0.28, 0.36, 20),
+        new THREE.MeshBasicMaterial({ color: 0xbae6fd, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      leakRipple.rotation.x = -Math.PI / 2;
+      leakRipple.position.y = -0.54;
+
+      const label = createBubbleSprite();label.material.depthTest=true;
+      updateBubbleSprite(label,'💧 客舱管路漏水','需维修扳手','#7dd3fc');
+      label.scale.set(0.68, 0.272, 1);
+      label.position.y = 0.38;
+
+      g.userData.leakDrops = leakDrops;
+      g.userData.leakRipple = leakRipple;
+      g.userData.leakLabel = label;
+      g.add(pipe, flange, spray, water, leakRipple, label);
     } else if (kind === "vomit") {
       const puddle = new THREE.Mesh(
         new THREE.CylinderGeometry(0.45, 0.52, 0.04, 16),

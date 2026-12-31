@@ -159,6 +159,51 @@ export function createItemMesh(kind, colorHex = "#ffffff") {
     handle.position.set(0, 0.07, 0.08);
     handle.rotation.x = 0.2;
     group.add(cone, rim, body, handle);
+  } else if (kind === "wrench") {
+    // High-contrast mechanic combination wrench (chrome I-beam shaft, orange grip, open C-jaw & closed box-end)
+    const matChrome = new THREE.MeshStandardMaterial({
+      color: "#e2e8f0",
+      roughness: 0.18,
+      metalness: 0.85,
+      emissive: "#334155",
+      emissiveIntensity: 0.14,
+    });
+    const matGrip = new THREE.MeshStandardMaterial({
+      color: "#f59e0b",
+      roughness: 0.45,
+      metalness: 0.1,
+      emissive: "#b45309",
+      emissiveIntensity: 0.18,
+    });
+    const wrenchRoot = new THREE.Group();
+    wrenchRoot.position.y = 0.048;
+
+    // Central steel shaft + recessed dark I-beam groove
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.022, 0.34), matChrome);
+    const groove = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.024, 0.24), matDark);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.032, 0.13), matGrip);
+    grip.position.z = 0.02;
+
+    // Open-end C-jaw head (front -Z)
+    const jawHub = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.026, 14), matChrome);
+    jawHub.position.set(0, 0, -0.185);
+    const jawLeft = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.026, 0.078), matChrome);
+    jawLeft.position.set(-0.034, 0, -0.228);
+    jawLeft.rotation.y = 0.22;
+    const jawRight = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.026, 0.078), matChrome);
+    jawRight.position.set(0.034, 0, -0.228);
+    jawRight.rotation.y = -0.22;
+
+    // Closed box-end ring head (rear +Z)
+    const boxRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.014, 10, 18), matChrome);
+    boxRing.rotation.x = Math.PI / 2;
+    boxRing.position.set(0, 0, 0.205);
+    const hexAccent = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.012, 6), matDark);
+    hexAccent.position.set(0, 0, 0.205);
+
+    wrenchRoot.add(shaft, groove, grip, jawHub, jawLeft, jawRight, boxRing, hexAccent);
+    wrenchRoot.rotation.y = 0.35;
+    group.add(wrenchRoot);
   } else {
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), matMain);
     box.position.y = 0.09;

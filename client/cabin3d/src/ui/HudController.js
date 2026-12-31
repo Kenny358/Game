@@ -15,6 +15,7 @@
 import { AircraftMinimap } from "./AircraftMinimap.js";
 import { computeFlightReadouts } from "./FlightReadouts.js";
 import { RouteProgressBar } from "./RouteProgressBar.js";
+import {cockpitStatus,maintenancePresentation} from './MaintenancePresentation.js';
 
 const QUALITY_STORAGE_KEY = "cabin_quality_mode";
 
@@ -77,13 +78,16 @@ export class HudController {
       helpLocalBody: document.getElementById("help-local-body"),
       helpTrainingBody: document.getElementById("help-training-body"),
       helpCloudFlightBody: document.getElementById("help-cloud-flight-body"),
+      minimapBtn: document.getElementById("minimap-btn"),
       qualityBtn: document.getElementById("quality-btn"),
       muteBtn: document.getElementById("mute-btn"),
       helpBtn: document.getElementById("help-btn"),
       closeHelpBtn: document.getElementById("close-help-btn"),
     };
 
-    this.minimap = new AircraftMinimap(document.getElementById("aircraft-minimap"));
+    this.minimap = new AircraftMinimap(document.getElementById("aircraft-minimap"), {
+      onCollapseChange: () => this._syncMinimapBtnUi(),
+    });
     this.routeProgress = new RouteProgressBar(document.getElementById("route-progress-hud"));
     this.mode = "local";
     this.roomCode = "";
@@ -102,6 +106,12 @@ export class HudController {
     this.quality = readSavedQuality();
     this._layoutObserver = null;
     this._onWindowResize = () => this._syncHudLayoutOffsets();
+    this._onWindowKeyDown = (e) => {
+      if (this.mode !== "cloud-flight" || !e || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = e.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
+      if (e.code === "KeyM") this.toggleMinimap();
+    };
 
     this.el.continueBtn?.addEventListener("click", () => {
       if (this.mode === "cloud-flight") {
@@ -112,6 +122,8 @@ export class HudController {
         this.cb.onContinueDebrief?.();
       }
     });
+    this._onMinimapClick = () => this.toggleMinimap();
+    this.el.minimapBtn?.addEventListener("click", this._onMinimapClick);
     this.el.muteBtn?.addEventListener("click", () => {
       this.muted = !this.muted;
       if (this.el.muteBtn) this.el.muteBtn.textContent = this.muted ? "🔇 静音" : "🔊 音效";
@@ -125,6 +137,7 @@ export class HudController {
 
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
       window.addEventListener("resize", this._onWindowResize);
+      window.addEventListener("keydown", this._onWindowKeyDown);
     }
     if (typeof ResizeObserver === "function") {
       this._layoutObserver = new ResizeObserver(() => this._syncHudLayoutOffsets());
@@ -133,6 +146,7 @@ export class HudController {
     }
 
     this._syncQualityUi();
+    this._syncMinimapBtnUi();
     this.setMode("local");
   }
 
@@ -155,11 +169,28 @@ export class HudController {
     if (this.mode === "cloud-flight") this.minimap.update(snapshot, selfId);
   }
 
+  toggleMinimap(force = null) {
+    if (force === null) this.minimap.toggleCollapsed();
+    else this.minimap.setCollapsed(Boolean(force));
+    this._syncMinimapBtnUi();
+  }
+
+  _syncMinimapBtnUi() {
+    if (!this.el.minimapBtn) return;
+    const collapsed = Boolean(this.minimap?.collapsed);
+    this.el.minimapBtn.textContent = collapsed ? "🗺 显示小地图 [M]" : "🗺 收起小地图 [M]";
+    this.el.minimapBtn.classList.toggle("active", !collapsed);
+    this.el.minimapBtn.title = collapsed ? "点击或按 M 展开小地图" : "点击或按 M 收起小地图";
+    this.el.minimapBtn.setAttribute?.('aria-expanded',String(!collapsed));
+    this.el.minimapBtn.setAttribute?.('aria-controls','aircraft-minimap');
+  }
+
   updateRouteProgress(snapshot) {
     if (this.mode === "cloud-flight") this.routeProgress.update(snapshot);
   }
 
   dispose() {
+    this.el.minimapBtn?.removeEventListener?.('click',this._onMinimapClick);
     this.minimap.dispose();
     this.routeProgress.dispose();
     if (this.toastTimer) {
@@ -172,6 +203,7 @@ export class HudController {
     }
     if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
       window.removeEventListener("resize", this._onWindowResize);
+      window.removeEventListener("keydown", this._onWindowKeyDown);
     }
   }
 
@@ -194,6 +226,7 @@ export class HudController {
       document.body.dataset.hudMode = this.mode;
       document.body.dataset.coopMeals = 'false';
       document.body.dataset.maintenance = 'false';
+      document.body.dataset.piloting = 'false';
     }
 
     const isTraining = this.mode === "cloud-training";
@@ -393,15 +426,22 @@ export class HudController {
     const maintenance = snapshot.protocol === 4 && snapshot.capabilities?.maintenance === true && f.maintenanceEnabled === true;
     if (document.body?.dataset) document.body.dataset.maintenance = String(maintenance);
     document.getElementById('maintenance-controls')?.classList.toggle('hidden', !maintenance);
-    if (maintenance && this.el.sidePanelTitle) this.el.sidePanelTitle.textContent = '🔧 维修任务与机组（可滚动）';
+    if (maintenance && this.el.sidePanelTitle) this.el.sidePanelTitle.textContent = '📋 共享任务板 · 自由协作';
     const coopMeals = snapshot.protocol === 3 && snapshot.capabilities?.meals === true && f.serviceEnabled === true;
     if (document.body?.dataset && document.body.dataset.coopMeals !== String(coopMeals)) document.body.dataset.coopMeals = String(coopMeals);
-    if (coopMeals && this.el.sidePanelTitle) this.el.sidePanelTitle.textContent = '🍱 配餐任务与机组（可滚动）';
+    if (coopMeals && this.el.sidePanelTitle) this.el.sidePanelTitle.textContent = '📋 共享任务板 · 配餐协作';
     document.getElementById('coop-controls')?.classList.toggle('hidden', !coopMeals);
     const players = snapshot.players || [];
     const items = snapshot.items || [];
     const selfPlayer = players.find((p) => p.id === selfId);
     const onlinePlayers = players.filter((p) => p.connected !== false);
+    if (document.body?.dataset) {
+      const pilotingStr = String(Boolean(selfPlayer?.piloting));
+      if (document.body.dataset.piloting !== pilotingStr) {
+        document.body.dataset.piloting = pilotingStr;
+        this._syncHudLayoutOffsets();
+      }
+    }
 
     if (snapshot.hostId !== undefined && snapshot.hostId !== null) {
       this.isHost = snapshot.hostId === selfId;
@@ -446,18 +486,21 @@ export class HudController {
     const heldObj = selfPlayer?.held ? items.find((it) => it.id === selfPlayer.held) : null;
     if (this.el.heldItem) {
       if (!this.isOnline) {
-        this.el.heldItem.textContent = "连接已断开（操作已暂停，请刷新或重连）";
+        this.el.heldItem.textContent = "连接已断开";
       } else if (selfPlayer?.piloting) {
-        this.el.heldItem.textContent = "正在驾驶 · 低头准星点按 GEAR / AUTO · [Shift/Ctrl] 油门刹车 · 巡航 AP 开启后 [E] 离座";
+        this.el.heldItem.textContent = "✈️ 驾驶中 · Space 刹车 · 巡航 AP 后 [E] 离座";
       } else if (heldObj) {
         const isMeal = coopMeals && /^meal_[12]$/.test(heldObj.id);
+        const isWrench = maintenance && heldObj.kind === "wrench";
         this.el.heldItem.textContent = isMeal
           ? heldObj.heated
             ? `🔥 ${heldObj.name}（热餐） · [E] 送给未服务乘客 · [G] 递交队友 · [Q] 放下`
             : `🧊 ${heldObj.name}（冷餐） · [E] 放入微波炉加热 · [G] 递交队友 · [Q] 放下`
-          : `${heldObj.name}  ·  [Q/右键] 放下  ·  [G] 面向空手队友递交`;
+          : isWrench
+            ? maintenancePresentation(snapshot,selfId)?.handHint || heldObj.name
+            : `${heldObj.name} · [Q] 放下 · [G] 递交`;
       } else {
-        this.el.heldItem.textContent = "双手空空（准星对准物品/舱门/驾驶位按 [E]）";
+        this.el.heldItem.textContent = "空手 · 对准目标按 [E]";
       }
     }
 
@@ -536,18 +579,23 @@ export class HudController {
     const itemById = new Map();
     for (const it of items) itemById.set(it.id, it);
 
+    const pilotPlayer = snapshot.players?.find((p) => p.id===f.pilotId) || null;
+    const maintenance = maintenancePresentation(snapshot,selfId);
     const parts = [
       this.isOnline ? "1" : "0",
       snapshot.phase || "boarding",
       f.doorOpen ? "1" : "0",
       f.paused ? `P:${f.pauseReason || ""}` : "R",
+      f.autopilot ? "AP1" : "AP0",
       f.gearDown ? "1" : "0",
+      pilotPlayer ? String(pilotPlayer.id) : "none",
       `${served}/${targetServe}`,
       snapshot.protocol === 4 ? `${snapshot.maintenance?.state}:${snapshot.maintenance?.spawned}:${snapshot.maintenance?.repaired}:${Math.ceil(snapshot.maintenance?.cruiseSec || 0)}` : "",
+      maintenance?.toolKey || '',
       `${mw.state}:${Math.ceil(mw.remainingSec || 0)}`,
       snapshot.service?.window || '',
       ...passengers.map((px) => `${px.id}:${px.served ? 1 : 0}:${px.need ? px.need.kind : ""}`),
-      ...onlinePlayers.map((p) => `${p.id}:${p.piloting ? 1 : 0}:${p.held || ""}:${itemById.get(p.held)?.heated ? 1 : 0}`),
+      ...(snapshot.players||[]).map((p) => `${p.id}:${p.name}:${p.connected}:${p.piloting ? 1 : 0}:${p.held || ""}:${itemById.get(p.held)?.heated ? 1 : 0}`),
     ];
     const key = parts.join("|");
     if (key === this.lastCloudFlightPanelKey) return;
@@ -565,21 +613,16 @@ export class HudController {
       list.appendChild(div);
     };
 
+    // Free-role shared cockpit status (visible to every crew member)
+    const cockpit=cockpitStatus(snapshot);
+    addRow(cockpit.left,cockpit.right,cockpit.urgent);
+
     if (f.paused) {
       addRow("⏸ 航班暂停等待接管", f.pauseReason === "pilot_disconnected" ? "驾驶员断线" :
         [3,4].includes(snapshot.protocol) && f.pauseReason === "pilot_unresponsive" ? "驾驶输入中断" : "驾驶席为空", true);
     }
 
-    if (snapshot.protocol === 4 && f.maintenanceEnabled === true) {
-      const m = snapshot.maintenance;
-      addRow("🔧 本趟维修", `${m.repaired} / ${m.planned}`, m.state === "active");
-      if (m.state === "waiting") addRow("巡航后一次漏水", "先准备扳手");
-      else if (m.state === "active") {
-        addRow(f.paused ? "⏸ 维修暂停" : "💧 客舱管路漏水", f.paused ? "恢复后维修" : "需扳手 [E]", true);
-        addRow("故障在后部过道", "[G] 可递工具");
-      } else if (m.state === "repaired") addRow("✅ 漏水已修复", "准备安全落地");
-      else addRow("本轮检修结束", m.spawned ? "漏水未修复" : "未触发故障");
-    }
+    if(maintenance)for(const row of maintenance.rows)addRow(row.left,row.right,row.urgent);
 
     if (snapshot.phase === "boarding") {
       addRow(f.doorOpen ? "🚪 关闭后登机门" : "✅ 登机门已锁", "准备起飞", Boolean(f.doorOpen));

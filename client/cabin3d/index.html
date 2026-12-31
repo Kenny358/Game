@@ -49,9 +49,10 @@
 
       <div class="status-pill">
         <span id="net-status" style="font-size:12px;color:#cbd5e1;">正在初始化机舱…</span>
+        <button id="minimap-btn" class="icon-btn flight-only" type="button">🗺 小地图 [M]</button>
         <button id="quality-btn" class="icon-btn" type="button">✨ 标准画质</button>
         <button id="mute-btn" class="icon-btn" type="button">🔊 音效</button>
-        <button id="help-btn" class="icon-btn" type="button">❓ 键位 [H]</button>
+        <button id="help-btn" class="icon-btn" type="button">❓ [H]</button>
       </div>
       <section id="route-progress-hud" class="route-progress-hud hidden" aria-label="到跑道入口的航程与预计时间"></section>
     </header>
@@ -88,12 +89,16 @@
         <span><kbd>B</kbd>机长广播</span>
       </div>
       <div id="controls-flight" class="controls-bar flight-only">
-        <span><kbd>WASD</kbd>走动 / 驾驶时 W压低、S拉起、AD滚转</span>
-        <span><kbd>E</kbd>准星互动 / 入座 / 巡航AP离座</span>
-        <span><kbd>Shift / Ctrl</kbd>加 / 减油门</span><span><kbd>Space</kbd>地面刹车</span>
-        <span><kbd>P</kbd>自动驾驶</span><span><kbd>L</kbd>起落架</span>
-        <span><kbd>Q / G</kbd>放下 / 递交</span><span><kbd>H</kbd>说明</span>
-      <span id="coop-controls" class="hidden"><kbd>E</kbd> 冷餐入炉/取热餐/送餐 · <kbd>G</kbd> 接力 · 巡航配餐</span><span id="maintenance-controls" class="hidden">E 拿取扳手 / 对准漏水维修 · G 递交工具 · 巡航一次漏水</span></div>
+        <span><kbd>WASD</kbd>移动/驾驶</span>
+        <span><kbd>E</kbd>互动/入座</span>
+        <span><kbd>Q/G</kbd>放下/递交</span>
+        <span class="pilot-control"><kbd>Shift/Ctrl</kbd>油门</span>
+        <span class="pilot-control"><kbd>Space</kbd>刹车</span>
+        <span class="pilot-control"><kbd>P/L</kbd>AP/起落架</span>
+        <span><kbd>M</kbd>小地图</span>
+        <span><kbd>H</kbd>帮助</span>
+        <span id="coop-controls" class="hidden"><kbd>E</kbd>加热/送餐</span><span id="maintenance-controls" class="hidden"><kbd>E</kbd>拿扳手/修漏水</span>
+      </div>
       <div id="controls-training" class="controls-bar training-only hidden">
         <span><kbd>WASD</kbd>移动</span>
         <span><kbd>鼠标</kbd>视角（点击画面锁定）</span>
